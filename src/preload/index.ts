@@ -32,6 +32,9 @@ const api = {
   update: {
     state: (): Promise<UpdateState> => ipcRenderer.invoke('update:state'),
     check: (): Promise<void> => ipcRenderer.invoke('update:check'),
+    // Answers to the question at start: ask next time, or not about this one.
+    later: (): Promise<void> => ipcRenderer.invoke('update:later'),
+    skip: (): Promise<void> => ipcRenderer.invoke('update:skip'),
     // A version from the last check, newer or older than this one.
     install: (version: string): Promise<void> => ipcRenderer.invoke('update:install', version),
     onChange: (listener: (state: UpdateState) => void) => subscribe('update:changed', listener)

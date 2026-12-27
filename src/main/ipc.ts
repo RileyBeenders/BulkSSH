@@ -47,6 +47,8 @@ export function registerIpc({ win, devices, sessions, settings, credentials, upd
   // where it is downloaded from is fixed in the main process.
   handle('update:state', () => updater.getState())
   handle('update:check', () => updater.check())
+  handle('update:later', () => updater.later())
+  handle('update:skip', () => updater.skip())
   handle('update:install', (version: unknown) => updater.install(requireString(version, 'version')))
 
   handle('settings:get', () => settings.get())

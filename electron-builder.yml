@@ -38,6 +38,8 @@ nsis:
   # Saved devices, known hosts and passwords stay in %APPDATA%\bulkssh
   # unless the user removes them.
   deleteAppDataOnUninstall: false
-  artifactName: ${productName}-Setup-${version}.${ext}
+  # No version in the names, so releases/latest/download/BulkSSH-Setup.exe is
+  # always the newest one.
+  artifactName: ${productName}-Setup.${ext}
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: ${productName}-portable.${ext}

@@ -12,6 +12,8 @@ export type UpdateState =
       // This copy can't replace itself (portable exe): installing opens the
       // version's download page instead.
       manual: boolean
+      // Found by the check at start, and not skipped: ask about `latest` now.
+      ask: boolean
     }
   | { phase: 'downloading'; version: string; percent: number }
   // Downloaded; the app is about to close and run the installer.

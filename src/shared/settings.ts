@@ -9,6 +9,8 @@ export interface Settings {
   autoReconnect: boolean
   // "Opt into betas": list beta builds when checking for updates.
   betaUpdates: boolean
+  // Check for a newer version at every start and ask whether to install it.
+  askUpdatesOnStart: boolean
 }
 
 export const MAX_PAGE_SIZE = 36
@@ -18,7 +20,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pageSize: DEFAULT_PAGE_SIZE,
   broadcastTimeoutSec: 30,
   autoReconnect: true,
-  betaUpdates: false
+  betaUpdates: false,
+  askUpdatesOnStart: true
 }
 
 // Returns a list of problems; empty means valid.
@@ -34,6 +37,7 @@ export function validateSettings(input: unknown): string[] {
   }
   if (typeof s.autoReconnect !== 'boolean') errors.push('Auto-reconnect must be on or off')
   if (typeof s.betaUpdates !== 'boolean') errors.push('Opt into betas must be on or off')
+  if (typeof s.askUpdatesOnStart !== 'boolean') errors.push('Asking about updates must be on or off')
   return errors
 }
 
@@ -47,7 +51,9 @@ export function normalizeSettings(input: unknown): Settings {
       ? s.broadcastTimeoutSec
       : DEFAULT_SETTINGS.broadcastTimeoutSec,
     autoReconnect: typeof s.autoReconnect === 'boolean' ? s.autoReconnect : DEFAULT_SETTINGS.autoReconnect,
-    betaUpdates: typeof s.betaUpdates === 'boolean' ? s.betaUpdates : DEFAULT_SETTINGS.betaUpdates
+    betaUpdates: typeof s.betaUpdates === 'boolean' ? s.betaUpdates : DEFAULT_SETTINGS.betaUpdates,
+    askUpdatesOnStart:
+      typeof s.askUpdatesOnStart === 'boolean' ? s.askUpdatesOnStart : DEFAULT_SETTINGS.askUpdatesOnStart
   }
 }
 

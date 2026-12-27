@@ -4,7 +4,7 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then **2.0.0** (in-app updater), which starts Version 2. Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start. Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
 
 ## Versioning
 
@@ -29,7 +29,7 @@ v1 is SSH only, but all connections go through a transport interface so telnet, 
 - `npm run typecheck`: type-check main/preload and renderer separately
 - `npm test`: run Vitest once (`npm run test:watch` to watch)
 - `npm run build`: typecheck and build to `out/`
-- `npm run dist`: build `dist/BulkSSH-Setup-<version>.exe` (per-user NSIS installer) and `dist/BulkSSH-<version>-portable.exe`
+- `npm run dist`: build `dist/BulkSSH-Setup.exe` (per-user NSIS installer) and `dist/BulkSSH-portable.exe`. The names never hold a version: README links to `releases/latest/download/<name>`
 - `npm run icon`: regenerate `build/icon.png` from `scripts/generate-icon.mjs` (no dependencies)
 - `npm run dev:ssh`: local SSH server on `127.0.0.1:2222` for manual testing (`-- --count 4` for 2222–2225, `-- --password <pw>` to change the password). Any username, password `dev` by default. It runs a fake shell, never a real one; the same commands work over exec for broadcasts with real exit codes (`hostname`, `size`, `sleep <s>`, `fail [code]`, `fail-on <device number>`, …). `tui` is a full-screen test program (alternate screen, resize redraw, colours, arrow keys, cursor-position query) standing in for vim/top; `drop` cuts the connection to exercise auto-reconnect. Its host key lives in `.dev-ssh/` (gitignored).
 
@@ -43,12 +43,12 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `sessionManager.ts`: one session per device (keyed by deviceId), credentials (explicit, saved, or none), host-key checks, auto-reconnect, `writeMany` (mirroring), `exec` (broadcast; never throws, returns `{ ok: false }` instead) and `snapshot` (live sessions, for a reloaded window)
   - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the GitHub and electron-updater wiring), `releases.ts` (reads GitHub's release list), `whatsNew.ts` (which release notes to show on this start)
   - `transport/`: `Transport` interface + `SshTransport`; new protocols go here. `exec` is optional on the interface (serial won't have it)
-  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `whatsNew.ts` writes `app-state.json`)
+  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
 - `src/preload/`: the only renderer bridge, exposed as `window.bulkssh`; types in `index.d.ts`
 - `src/renderer/src/`: React UI
   - `App.tsx`: state for devices, open tiles, paging, the active tile, focus view, the password-prompt queue, the checked ("send to") set, mirror mode and the current broadcast; installs the mirror input handler; all app shortcuts go through `handleShortcut`
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
-  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `WhatsNew`, `Modal`, `TerminalView`
+  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `Modal`, `TerminalView`
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
 - `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
@@ -89,7 +89,8 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 
 ## Updates
 
-- Settings → **Check for updates** → **Update Now**. Nothing is checked, downloaded or installed unless the user clicks. The state lives in `Updater` in the main process (`update:changed` events), so closing Settings mid-download loses nothing. The renderer can only trigger a check, or name a version that check listed; it never chooses a URL.
+- At every start `updater.check(true)` looks for a newer version and, unless it was skipped, `UpdatePrompt` asks **Update Now**, **Later** (ask next start) or **Skip this release** (`skippedVersion` in `app-state.json`; a newer one asks again). A failed check at start is silent. The setting `askUpdatesOnStart` (default on) turns the check at start off. Settings → **Check for updates** works either way. Nothing is downloaded or installed unless the user clicks.
+- The question waits for other dialogs to close, and **Later** has the focus, so a stray Enter typed for a terminal can't restart the app. Going back to an older version marks the newest known one as skipped, so the next start doesn't ask to undo it. The state lives in `Updater` in the main process (`update:changed` events), so closing Settings mid-download loses nothing. The renderer can only trigger a check, or name a version that check listed; it never chooses a URL.
 - A check reads the release list from GitHub's API (60 requests an hour per network, no login) and keeps releases with a valid tag and a `latest.yml`; 1.0.0 has none, so it isn't offered. `electron-updater` is then pointed at the chosen release's own files, checks the installer against the SHA-512 in `latest.yml`, and runs it with `--updated /S --force-run` (silent, then reopen). The portable exe can't replace itself, so it opens that release's page.
 - The version list offers **Stay up to date** (newest allowed version, never an automatic downgrade) or any listed version, including older ones. **Opt into betas** (`betaUpdates`) saves at once and clears the last check, so betas show after the next one.
 - What's new: `takeWhatsNew` compares the running version with `lastVersion` in `app-state.json` and records it immediately, so notes show on one start only. Fresh installs show nothing. It is skipped when running from source.

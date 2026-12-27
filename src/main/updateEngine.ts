@@ -1,6 +1,6 @@
 import { net } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { tagOfVersion } from '@shared/version'
+import { isBeta, tagOfVersion } from '@shared/version'
 import { parseReleases, RELEASES_API, RELEASES_PAGE } from './releases'
 import type { UpdateEngine } from './updater'
 
@@ -35,6 +35,9 @@ export function createUpdateEngine(): UpdateEngine {
         // GitHub's file storage doesn't support several ranges per request.
         useMultipleRangeRequest: false
       })
+      // Partial downloads find the old version's block list by swapping version
+      // numbers in the URL, which can't work for a beta tag.
+      autoUpdater.disableDifferentialDownload = isBeta(version)
       const result = await autoUpdater.checkForUpdates()
       if (!result?.isUpdateAvailable || result.updateInfo.version !== version) {
         throw new Error(`Release ${version} contains version ${result?.updateInfo.version ?? 'unknown'}`)
