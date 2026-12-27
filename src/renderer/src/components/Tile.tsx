@@ -63,7 +63,7 @@ export function Tile(props: Props): React.JSX.Element {
             <Icon name="play" />
           </button>
         )}
-        <button onClick={props.onExport} title="Export scrollback to a text file" aria-label={`Export ${device.name}`}>
+        <button className="export" onClick={props.onExport} title="Export scrollback to a text file" aria-label={`Export ${device.name}`}>
           <Icon name="download" />
         </button>
         <button

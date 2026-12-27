@@ -137,7 +137,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | 2.0.X | Updater | 2.0.1 |
 | 2.1.X | Sign-in with passphrase and password | 2.1.0 |
 | 2.2.X | "Trusted" on Windows | Skipped for now |
-| 2.3.X | Reskin | Planned |
+| 2.3.X | Reskin | 2.3.0 beta |
 | 2.4.X | Custom UI profiles | Planned |
 | 2.5.X | Pages (tabs) in the device menu | Planned |
 | 2.6.X | Scan for devices | Planned |
@@ -162,6 +162,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 
 - Follow the "Glass Tile" design of rileybeenders.com (its `DESIGN.md`): rounded tiles, floating glass bar, one cobalt accent, Instrument Sans with monospace labels.
 - Light and dark follow Windows. Terminals follow the PC's own Command Prompt theme (colors and font), in both modes.
+- Built 2026-12-27. The terminal text size is kept at 13 px, since Command Prompt's own 16 px leaves too few columns in a tile.
 
 ### 2.4: Custom UI profiles
 

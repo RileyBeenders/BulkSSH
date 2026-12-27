@@ -11,6 +11,7 @@ A Windows app for working with many SSH devices at once: servers, Raspberry Pis,
 - **Broadcast a command** to ticked devices and see each one's output and exit code.
 - **Safety:** risky commands such as `reboot` or `rm -r` need confirming before they reach several devices, and host keys are never accepted silently.
 - **Saved passwords (optional)**, encrypted with your Windows account. Dropped connections **reconnect automatically**.
+- **Looks at home on your PC:** light or dark with Windows, and terminals in your Command Prompt's colors and font.
 - **Updates itself:** asks at start when there's a newer version, or use ⚙ → **Check for updates** (the portable version opens the download page instead). You can also opt into betas or go back to an earlier version.
 
 ## Install

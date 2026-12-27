@@ -68,7 +68,6 @@
   background: var(--paper);
   color-scheme: light;
   accent-color: var(--accent);
-  scrollbar-color: var(--faint) transparent;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -115,6 +114,22 @@ body,
 
 body {
   overflow: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
 ::selection {
@@ -417,8 +432,7 @@ input[type='radio'] {
 }
 
 .device-list li:hover .row-actions,
-.device-list li:focus-within .row-actions,
-.device-list li.selected .row-actions {
+.row-actions:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
@@ -497,6 +511,12 @@ input[type='radio'] {
   box-shadow: var(--shadow-sm);
 }
 
+.toolbar .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .toolbar > .muted:last-child {
   padding-right: 12px;
   font-family: var(--mono);
@@ -542,6 +562,7 @@ input[type='radio'] {
 }
 
 .tile {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -591,6 +612,33 @@ input[type='radio'] {
   flex: none;
 }
 
+/* Small tiles: the dot already shows the status, so words and then the
+   lesser buttons make room for the name. */
+@container (max-width: 320px) {
+  .tile-header .status:not(.error) {
+    display: none;
+  }
+}
+
+@container (max-width: 230px) {
+  .tile-header {
+    padding-left: 10px;
+    gap: 6px;
+  }
+
+  .tile-header .status,
+  .tile-header .badge,
+  .tile-header .export {
+    display: none;
+  }
+}
+
+@container (max-width: 170px) {
+  .tile-header .num {
+    display: none;
+  }
+}
+
 .tile-header button + button {
   margin-left: -5px;
 }
@@ -613,7 +661,7 @@ input[type='radio'] {
 }
 
 /* The screen sits inside the tile, one corner step down. */
-.terminal {
+.screen {
   flex: 1;
   min-height: 0;
   margin: 0 5px 5px;
@@ -626,6 +674,17 @@ input[type='radio'] {
 .term-host {
   width: 100%;
   height: 100%;
+}
+
+/* xterm paints its own black behind the text until the theme is in. */
+.screen .xterm-viewport,
+.screen .xterm-scrollable-element {
+  background: transparent !important;
+}
+
+/* It draws its own scrollbar; hide the native one behind it. */
+.screen .xterm-viewport::-webkit-scrollbar {
+  display: none;
 }
 
 .empty {
