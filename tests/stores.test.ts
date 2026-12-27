@@ -95,17 +95,23 @@ describe('KnownHosts', () => {
 describe('SettingsStore', () => {
   it('defaults to 6 per page, saves and reloads', () => {
     const path = join(dir, 'settings.json')
-    expect(new SettingsStore(path).get()).toEqual({ pageSize: 6, broadcastTimeoutSec: 30, autoReconnect: true })
-    new SettingsStore(path).save({ pageSize: 9, broadcastTimeoutSec: 10, autoReconnect: false })
-    expect(new SettingsStore(path).get()).toEqual({ pageSize: 9, broadcastTimeoutSec: 10, autoReconnect: false })
+    expect(new SettingsStore(path).get()).toEqual({
+      pageSize: 6,
+      broadcastTimeoutSec: 30,
+      autoReconnect: true,
+      betaUpdates: false
+    })
+    const changed = { pageSize: 9, broadcastTimeoutSec: 10, autoReconnect: false, betaUpdates: true }
+    new SettingsStore(path).save(changed)
+    expect(new SettingsStore(path).get()).toEqual(changed)
   })
 
   it('rejects invalid settings without changing the saved ones', () => {
     const path = join(dir, 'settings.json')
     const store = new SettingsStore(path)
-    store.save({ pageSize: 4, broadcastTimeoutSec: 30, autoReconnect: true })
-    expect(() => store.save({ pageSize: 100, broadcastTimeoutSec: 30, autoReconnect: true })).toThrow('Devices per page')
-    expect(new SettingsStore(path).get()).toEqual({ pageSize: 4, broadcastTimeoutSec: 30, autoReconnect: true })
+    store.save({ pageSize: 4, broadcastTimeoutSec: 30, autoReconnect: true, betaUpdates: false })
+    expect(() => store.save({ pageSize: 100, broadcastTimeoutSec: 30, autoReconnect: true, betaUpdates: false })).toThrow('Devices per page')
+    expect(new SettingsStore(path).get()).toEqual({ pageSize: 4, broadcastTimeoutSec: 30, autoReconnect: true, betaUpdates: false })
   })
 })
 

@@ -15,6 +15,9 @@ buildDependenciesFromSource: false
 # Where the in-app updater looks for new versions. Builds never publish
 # (--publish never), but this makes them write latest.yml, which must be
 # attached to the GitHub release together with the installer.
+# Betas (x.y.z-beta) also write latest.yml, not beta.yml: the app picks the
+# release itself and always reads that name.
+detectUpdateChannel: false
 publish:
   provider: github
   owner: RileyBeenders

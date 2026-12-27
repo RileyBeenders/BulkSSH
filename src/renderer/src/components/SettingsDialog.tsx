@@ -9,10 +9,12 @@ interface Props {
   version: string
   liveCount: number
   onSaved: (settings: Settings) => void
+  // Settings that apply at once, without closing the dialog.
+  onChanged: (settings: Settings) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ settings, version, liveCount, onSaved, onClose }: Props): React.JSX.Element {
+export function SettingsDialog({ settings, version, liveCount, onSaved, onChanged, onClose }: Props): React.JSX.Element {
   const [pageSize, setPageSize] = useState(String(settings.pageSize))
   const [timeout, setTimeoutSec] = useState(String(settings.broadcastTimeoutSec))
   const [autoReconnect, setAutoReconnect] = useState(settings.autoReconnect)
@@ -20,11 +22,25 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onClose 
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
-    const next: Settings = { pageSize: Number(pageSize), broadcastTimeoutSec: Number(timeout), autoReconnect }
+    const next: Settings = {
+      pageSize: Number(pageSize),
+      broadcastTimeoutSec: Number(timeout),
+      autoReconnect,
+      betaUpdates: settings.betaUpdates
+    }
     const problems = validateSettings(next)
     if (problems.length > 0) return setErrors(problems)
     try {
       onSaved(bridge ? await bridge.settings.save(next) : next)
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : String(err)])
+    }
+  }
+
+  const changeBetas = async (betaUpdates: boolean): Promise<void> => {
+    const next = { ...settings, betaUpdates }
+    try {
+      onChanged(bridge ? await bridge.settings.save(next) : next)
     } catch (err) {
       setErrors([err instanceof Error ? err.message : String(err)])
     }
@@ -46,7 +62,12 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onClose 
           <input type="checkbox" checked={autoReconnect} onChange={(e) => setAutoReconnect(e.target.checked)} />
           Reconnect automatically when a connection drops (up to 5 tries)
         </label>
-        <UpdateSection version={version} liveCount={liveCount} />
+        <UpdateSection
+          version={version}
+          betas={settings.betaUpdates}
+          onBetasChange={(on) => void changeBetas(on)}
+          liveCount={liveCount}
+        />
         {errors.length > 0 && (
           <ul className="errors">
             {errors.map((err) => (

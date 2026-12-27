@@ -1,12 +1,13 @@
 import type { UpdateState } from '@shared/update'
+import { compareVersions, isBeta } from '@shared/version'
 
-// The part of electron-updater the app uses, so the logic below can be tested
-// without Electron (see updateEngine.ts for the real one).
+// The parts of GitHub and electron-updater the app uses, so the logic below
+// can be tested without Electron (see updateEngine.ts for the real ones).
 export interface UpdateEngine {
-  // The newer version, or null when this is the newest.
-  check(): Promise<string | null>
-  // Downloads and verifies the version found by the last check.
-  download(onPercent: (percent: number) => void): Promise<void>
+  // Every installable version, stable and beta, newest first.
+  listVersions(): Promise<string[]>
+  // Downloads and verifies one version's installer.
+  download(version: string, onPercent: (percent: number) => void): Promise<void>
   // Quits, runs the installer and reopens the app.
   installAndRestart(): void
   // Problems after installAndRestart, e.g. the installer could not be started.
@@ -15,11 +16,14 @@ export interface UpdateEngine {
 
 export interface UpdaterDeps {
   engine: UpdateEngine
+  currentVersion: string
+  // The "Opt into betas" setting.
+  betas: () => boolean
   // False when running from source: there is no installed app to update.
   packaged: boolean
   // The portable exe has no installer, so it can only point to the download.
   portable: boolean
-  openDownloadPage: () => void
+  openDownloadPage: (version: string) => void
   onState: (state: UpdateState) => void
 }
 
@@ -44,26 +48,41 @@ export class Updater {
     }
     this.set({ phase: 'checking' })
     try {
-      const version = await this.deps.engine.check()
-      this.set(version ? { phase: 'available', version, manual: this.deps.portable } : { phase: 'current' })
+      const all = await this.deps.engine.listVersions()
+      const versions = this.deps.betas() ? all : all.filter((v) => !isBeta(v))
+      const newest = versions[0]
+      this.set({
+        phase: 'ready',
+        latest: newest && compareVersions(newest, this.deps.currentVersion) > 0 ? newest : null,
+        versions,
+        manual: this.deps.portable
+      })
     } catch (err) {
+      const status = (err as { status?: unknown } | null)?.status
       this.fail(
-        errorCode(err) === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND'
-          ? "The latest release can't be installed from here. Download it from the releases page."
+        status === 403 || status === 429
+          ? 'GitHub is limiting update checks from your network. Try again in an hour.'
           : "Couldn't check for updates. Check your internet connection and try again.",
         err
       )
     }
   }
 
-  // "Update Now": only does something once a check has found an update.
-  async install(): Promise<void> {
-    if (this.state.phase !== 'available') return
-    const { version, manual } = this.state
-    if (manual) return this.deps.openDownloadPage()
+  // Forgets the last check, e.g. because "Opt into betas" changed what it
+  // should have listed.
+  reset(): void {
+    if (!this.busy()) this.set({ phase: 'idle' })
+  }
+
+  // Installs a version from the last check: a newer one, or an older one to
+  // go back to. Anything else is ignored.
+  async install(version: string): Promise<void> {
+    if (this.state.phase !== 'ready') return
+    if (!this.state.versions.includes(version) || version === this.deps.currentVersion) return
+    if (this.state.manual) return this.deps.openDownloadPage(version)
     this.set({ phase: 'downloading', version, percent: 0 })
     try {
-      await this.deps.engine.download((percent) => {
+      await this.deps.engine.download(version, (percent) => {
         const whole = Math.min(100, Math.max(0, Math.floor(percent)))
         // Progress arrives many times a second; only pass on visible changes.
         if (this.state.phase === 'downloading' && this.state.percent !== whole) {
@@ -72,7 +91,7 @@ export class Updater {
       })
     } catch (err) {
       return this.fail(
-        errorCode(err) === 'ERR_CHECKSUM_MISMATCH'
+        (err as { code?: unknown } | null)?.code === 'ERR_CHECKSUM_MISMATCH'
           ? 'The download was damaged, so nothing was installed. Try again.'
           : 'The download failed, so nothing was installed. Check your internet connection and try again.',
         err
@@ -95,8 +114,4 @@ export class Updater {
     this.state = state
     this.deps.onState(state)
   }
-}
-
-function errorCode(err: unknown): unknown {
-  return typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined
 }

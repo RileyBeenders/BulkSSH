@@ -5,6 +5,7 @@ import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
 import { KnownHosts } from './knownHosts'
+import { RELEASES_PAGE } from './releases'
 import { SessionManager } from './sessionManager'
 import { SettingsStore } from './settingsStore'
 import { createUpdateEngine } from './updateEngine'
@@ -12,9 +13,8 @@ import { Updater } from './updater'
 import { takeWhatsNew } from './whatsNew'
 import type { HostKeyCheck } from './knownHosts'
 import type { HostKeyInfo } from './transport/types'
+import { tagOfVersion } from '@shared/version'
 import type { ReleaseNotes } from '@shared/whatsNew'
-
-const RELEASES_URL = 'https://github.com/RileyBeenders/BulkSSH/releases/latest'
 
 let sessions: SessionManager | null = null
 
@@ -156,10 +156,12 @@ app.whenReady().then(() => {
   })
   const updater = new Updater({
     engine: createUpdateEngine(),
+    currentVersion: app.getVersion(),
+    betas: () => settings.get().betaUpdates,
     packaged: app.isPackaged,
     // Set by electron-builder's portable launcher.
     portable: process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined,
-    openDownloadPage: () => void shell.openExternal(RELEASES_URL),
+    openDownloadPage: (version) => void shell.openExternal(`${RELEASES_PAGE}/tag/${tagOfVersion(version)}`),
     onState: (state) => send('update:changed', state)
   })
   registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew })

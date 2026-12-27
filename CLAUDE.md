@@ -4,7 +4,14 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). **Released as 1.0.0** (GitHub release `v1.0.0`). **2.0 is in progress** on branch `Version-2.0`; so far it has the in-app updater. What's next is in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then **2.0.0** (in-app updater), which starts Version 2. Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+
+## Versioning
+
+- Version 2 is `2.A.X`: `A` is the feature (one new feature at a time, each takes the next `A`), `X` is that feature's revision until it is final. Once all Version 2 features are final, the result is released as **Version 3**, the stable version. The feature table is in the plan; keep it current.
+- **Tags decide what a release is:** `beta-v2.1.0` is a beta (offered only to users who opted in), `v2.1.0` is stable (offered to everyone). Other tags are ignored by the app.
+- `package.json` holds the plain number (`2.1.0`) for both. `release.yml` builds a `beta-v2.1.0` tag as version `2.1.0-beta`, which sorts below `2.1.0`, so beta users are offered the stable release. Promoting a beta is a new `v2.1.0` tag and a new build, never a renamed release: a renamed one would still call itself a beta. A second beta needs the next `X`.
+- Mark betas as pre-release on GitHub so the README's "latest release" link stays on stable (the app itself ignores that flag). The release checklist is under [Updates](#updates).
 
 ## Stack
 
@@ -34,7 +41,7 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `index.ts`: window, host-key confirmation dialogs, permission handler (only clipboard read/write allowed), renderer-crash reload, `safeStorage` cipher, wiring
   - `ipc.ts`: all IPC handlers; validates every argument and rejects other senders
   - `sessionManager.ts`: one session per device (keyed by deviceId), credentials (explicit, saved, or none), host-key checks, auto-reconnect, `writeMany` (mirroring), `exec` (broadcast; never throws, returns `{ ok: false }` instead) and `snapshot` (live sessions, for a reloaded window)
-  - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the electron-updater wiring), `whatsNew.ts` (which release notes to show on this start)
+  - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the GitHub and electron-updater wiring), `releases.ts` (reads GitHub's release list), `whatsNew.ts` (which release notes to show on this start)
   - `transport/`: `Transport` interface + `SshTransport`; new protocols go here. `exec` is optional on the interface (serial won't have it)
   - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `whatsNew.ts` writes `app-state.json`)
 - `src/preload/`: the only renderer bridge, exposed as `window.bulkssh`; types in `index.d.ts`
@@ -43,7 +50,7 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
   - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `WhatsNew`, `Modal`, `TerminalView`
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
-- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `whatsNew.ts`)
+- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
 - `scripts/dev-ssh-server.mjs`: the `npm run dev:ssh` server
 
@@ -82,11 +89,12 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 
 ## Updates
 
-- Settings → **Check for updates** → **Update Now**. Nothing is checked, downloaded or installed unless the user clicks. The state lives in `Updater` in the main process (`update:changed` events), so closing Settings mid-download loses nothing. The renderer can only trigger a check or an install, never choose a URL.
-- `electron-updater` reads the repo's latest GitHub release (`publish` in `electron-builder.yml`), checks the installer against the SHA-512 in `latest.yml`, then runs it with `--updated /S --force-run` (silent, then reopen). The portable exe can't replace itself, so it opens the releases page.
+- Settings → **Check for updates** → **Update Now**. Nothing is checked, downloaded or installed unless the user clicks. The state lives in `Updater` in the main process (`update:changed` events), so closing Settings mid-download loses nothing. The renderer can only trigger a check, or name a version that check listed; it never chooses a URL.
+- A check reads the release list from GitHub's API (60 requests an hour per network, no login) and keeps releases with a valid tag and a `latest.yml`; 1.0.0 has none, so it isn't offered. `electron-updater` is then pointed at the chosen release's own files, checks the installer against the SHA-512 in `latest.yml`, and runs it with `--updated /S --force-run` (silent, then reopen). The portable exe can't replace itself, so it opens that release's page.
+- The version list offers **Stay up to date** (newest allowed version, never an automatic downgrade) or any listed version, including older ones. **Opt into betas** (`betaUpdates`) saves at once and clears the last check, so betas show after the next one.
 - What's new: `takeWhatsNew` compares the running version with `lastVersion` in `app-state.json` and records it immediately, so notes show on one start only. Fresh installs show nothing. It is skipped when running from source.
-- **Every release needs:** the new version in `package.json`, an entry in `RELEASE_NOTES` (`src/shared/whatsNew.ts`, enforced by a test), a `v<version>` tag, and the installer, its `.blockmap` and `latest.yml` **from the same build** attached to the release. Without `latest.yml` the in-app check fails.
-- To test without a real release: package with `--win dir -c.extraMetadata.version=<x>`, write `resources/app-update.yml` with `provider: generic`, a `127.0.0.1` URL and a different `updaterCacheDirName`, and serve a `latest.yml` pointing at a stand-in exe.
+- **Every release needs:** the new version in `package.json`, an entry in `RELEASE_NOTES` (`src/shared/whatsNew.ts`, enforced by a test), a `v<version>` or `beta-v<version>` tag, and the installer, its `.blockmap` and `latest.yml` **from the same build** attached to the release. Without `latest.yml` the app doesn't list the release.
+- To test without a real release: package with `--win dir -c.extraMetadata.version=<x>`, write `resources/app-update.yml` with a different `updaterCacheDirName`, and start it with `--host-resolver-rules` mapping `api.github.com:443` and `github.com:443` to a local HTTPS server plus `--ignore-certificate-errors`. Serve a release list and a `latest.yml` pointing at a stand-in exe.
 
 ## Secrets and host keys
 

@@ -43,14 +43,20 @@ export function registerIpc({ win, devices, sessions, settings, credentials, upd
     pendingNotes = []
   })
 
-  // The renderer can only ask for a check or an install; what gets downloaded
-  // and from where is fixed in the main process.
+  // The renderer can only ask for a check, or name a version that check found;
+  // where it is downloaded from is fixed in the main process.
   handle('update:state', () => updater.getState())
   handle('update:check', () => updater.check())
-  handle('update:install', () => updater.install())
+  handle('update:install', (version: unknown) => updater.install(requireString(version, 'version')))
 
   handle('settings:get', () => settings.get())
-  handle('settings:save', (input: unknown) => settings.save(input))
+  handle('settings:save', (input: unknown) => {
+    const before = settings.get()
+    const saved = settings.save(input)
+    // The last check listed versions for the old choice; ask for a new one.
+    if (saved.betaUpdates !== before.betaUpdates) updater.reset()
+    return saved
+  })
 
   handle('devices:list', () => devices.list())
   handle('devices:save', (input: DeviceInput) => devices.save(input))

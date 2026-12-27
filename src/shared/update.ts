@@ -1,12 +1,18 @@
 // What the updater is doing. The main process owns this; the UI only shows it.
 export type UpdateState =
+  // Not checked yet.
   | { phase: 'idle' }
   | { phase: 'checking' }
-  // Already on the newest version.
-  | { phase: 'current' }
-  // `manual`: this copy can't replace itself (portable exe), so "Update Now"
-  // opens the download page instead.
-  | { phase: 'available'; version: string; manual: boolean }
+  | {
+      phase: 'ready'
+      // The version to move to when staying up to date; null when already there.
+      latest: string | null
+      // Everything that can be installed, newest first. Betas only if opted in.
+      versions: string[]
+      // This copy can't replace itself (portable exe): installing opens the
+      // version's download page instead.
+      manual: boolean
+    }
   | { phase: 'downloading'; version: string; percent: number }
   // Downloaded; the app is about to close and run the installer.
   | { phase: 'installing'; version: string }

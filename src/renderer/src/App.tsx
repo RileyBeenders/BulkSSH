@@ -5,6 +5,7 @@ import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
+import { displayVersion } from '@shared/version'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import { bridge } from './bridge'
 import { BroadcastBar } from './components/BroadcastBar'
@@ -557,7 +558,7 @@ export function App(): React.JSX.Element {
           ) : (
             <>
               <span className="muted grow">
-                {bridge ? `BulkSSH ${version}` : 'Browser preview: SSH is only available in the BulkSSH app'}
+                {bridge ? `BulkSSH ${displayVersion(version)}` : 'Browser preview: SSH is only available in the BulkSSH app'}
               </span>
               <button
                 onClick={() => setSelecting(true)}
@@ -668,6 +669,7 @@ export function App(): React.JSX.Element {
           version={version}
           liveCount={liveCount}
           onClose={() => setShowSettings(false)}
+          onChanged={setSettings}
           onSaved={(s) => {
             setSettings(s)
             setShowSettings(false)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { version } from '../package.json'
 import { takeWhatsNew } from '../src/main/whatsNew'
-import { compareVersions, notesBetween, RELEASE_NOTES } from '../src/shared/whatsNew'
+import { notesBetween, RELEASE_NOTES } from '../src/shared/whatsNew'
 
 let dir: string
 let path: string
@@ -19,12 +19,6 @@ const versions = (notes: { version: string }[]): string[] => notes.map((n) => n.
 describe('release notes', () => {
   it('has an entry for the version in package.json', () => {
     expect(versions(RELEASE_NOTES)).toContain(version)
-  })
-
-  it('compares versions as numbers', () => {
-    expect(compareVersions('2.10.0', '2.9.9')).toBeGreaterThan(0)
-    expect(compareVersions('1.9.9', '2.0.0')).toBeLessThan(0)
-    expect(compareVersions('2.0.0', '2.0.0')).toBe(0)
   })
 
   it('includes skipped versions but not older or future ones', () => {
@@ -42,6 +36,13 @@ describe('takeWhatsNew', () => {
 
   it('treats existing data without a recorded version as an update from 1.0.0', () => {
     expect(versions(takeWhatsNew(path, '2.0.0', true))).toEqual(['2.0.0'])
+  })
+
+  it("shows a version's notes in its beta, and not again in the stable release", () => {
+    writeFileSync(path, JSON.stringify({ lastVersion: '1.0.0' }))
+    expect(versions(takeWhatsNew(path, '2.0.0-beta', true))).toEqual(['2.0.0'])
+    expect(takeWhatsNew(path, '2.0.0', true)).toEqual([])
+    expect(takeWhatsNew(path, '2.0.0', true)).toEqual([])
   })
 
   it('stays quiet on a fresh install, but records the version', () => {
