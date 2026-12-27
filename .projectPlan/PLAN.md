@@ -122,6 +122,25 @@ Chosen in Phase 0: `electron-vite` (bundler), React (UI), Vitest (tests), electr
 
 - Released 2026-10-17 as the first GitHub release (`v1.0.0`): everything above plus the Edit list / Delete controls moved to the bottom of the sidebar, and a short README.
 
+## Version 2 (`2.A.X`)
+
+Version 2 is built one feature at a time, and updates reach users through the in-app updater:
+
+- **A** is the feature: each new feature is the next `A` (`2.1.0`, `2.2.0`, …).
+- **X** is the revision of that feature, counted up until the feature is final (`2.1.1`, `2.1.2`, …).
+- Features are worked on one by one: `A` moves on only once the current feature is final.
+- A build can go out as a **beta** first: the tag `beta-v2.1.0` is the beta of 2.1.0, and only people who opted into betas are offered it. Tagging `v2.1.0` makes it **stable**, and everyone is offered it.
+- When every Version 2 feature is final, the result is released as **Version 3**, the **stable** version.
+
+| Version | Feature | Status |
+| --- | --- | --- |
+| 2.0.X | Updater | 2.0.0 |
+
+### 2.0: Updater
+
+- Built 2026-12-26: a **Check for updates** button in Settings; when a newer GitHub release exists, **Update Now** downloads it, closes the app, runs the installer silently and reopens. The first start of a new version shows a small "What's new" box, once. 1.0.0 has no updater, so moving to 2.0.0 is one last manual install.
+- Built 2026-12-26: **Opt into betas**, and a version list under Updates: **Stay up to date** or go back to an earlier version (2.0.0 or later).
+
 ## Future roadmap (after v1)
 
 Each item builds on the transport interface or session manager:

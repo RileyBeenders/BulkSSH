@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Device, DeviceInput } from '@shared/device'
 import type { Settings } from '@shared/settings'
+import type { UpdateState } from '@shared/update'
+import type { ReleaseNotes } from '@shared/whatsNew'
 import type {
   ConnectRequest,
   ConnectResult,
@@ -20,6 +22,20 @@ function subscribe<T>(channel: string, listener: (payload: T) => void): () => vo
 
 const api = {
   getVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
+
+  // Notes to show once after an update; empty on every other start.
+  whatsNew: {
+    get: (): Promise<ReleaseNotes[]> => ipcRenderer.invoke('app:whatsNew'),
+    dismiss: (): Promise<void> => ipcRenderer.invoke('app:dismissWhatsNew')
+  },
+
+  update: {
+    state: (): Promise<UpdateState> => ipcRenderer.invoke('update:state'),
+    check: (): Promise<void> => ipcRenderer.invoke('update:check'),
+    // A version from the last check, newer or older than this one.
+    install: (version: string): Promise<void> => ipcRenderer.invoke('update:install', version),
+    onChange: (listener: (state: UpdateState) => void) => subscribe('update:changed', listener)
+  },
 
   settings: {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),

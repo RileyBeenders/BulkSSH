@@ -1,13 +1,19 @@
 name: Build Windows packages
 
 # Builds the installer and portable exe and attaches them to the workflow
-# run. Run it by hand (Actions tab -> Run workflow) or by pushing a tag like
-# v0.1.0. It does not publish a GitHub release.
+# run. Run it by hand (Actions tab -> Run workflow) or by pushing a tag:
+#   beta-v2.1.0  builds the beta (the app calls itself 2.1.0-beta)
+#   v2.1.0       builds the stable release
+# The number must match package.json, so promoting a beta is just a new tag.
+# It does not publish a GitHub release.
+#
+# Attach every file from the artifact to the release, all from the same run:
+# the in-app updater reads latest.yml and checks the installer's hash against it.
 
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags: ['v*', 'beta-v*']
 
 permissions:
   contents: read
@@ -28,13 +34,28 @@ jobs:
       # Electron runtime it packages, and ssh2's native extras are unused.
       - run: npm ci --ignore-scripts
 
+      - name: Work out the version from the tag
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            case "$GITHUB_REF_NAME" in
+              "v$version") ;;
+              "beta-v$version") version="$version-beta" ;;
+              *) echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"; exit 1 ;;
+            esac
+          fi
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+
       - run: npm test
 
-      - run: npm run dist
+      - run: npm run dist -- "-c.extraMetadata.version=$env:BUILD_VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
           name: BulkSSH-windows
           path: |
             dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
           if-no-files-found: error

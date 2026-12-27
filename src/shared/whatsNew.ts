@@ -1,0 +1,29 @@
+import { baseVersion, compareVersions } from './version'
+
+export interface ReleaseNotes {
+  version: string
+  changes: string[]
+}
+
+// Shown once in the "What's new" box after an update. Every released version
+// needs an entry (a test checks the one in package.json). Newest first. A beta
+// uses the entry of the version it leads to.
+export const RELEASE_NOTES: ReleaseNotes[] = [
+  {
+    version: '2.0.0',
+    changes: [
+      'Update from inside the app: open Settings (⚙), choose Check for updates, then Update Now.',
+      'Opt into betas to try new features early.',
+      'Go back to an earlier version by picking it from the list under Updates.',
+      "After an update, this box shows what's new. It appears only once per version."
+    ]
+  },
+  { version: '1.0.0', changes: ['First release.'] }
+]
+
+// Notes for every version after `from`, up to and including `to`, so skipping
+// a version doesn't hide its changes.
+export function notesBetween(from: string, to: string, notes = RELEASE_NOTES): ReleaseNotes[] {
+  const [after, upTo] = [baseVersion(from), baseVersion(to)]
+  return notes.filter((n) => compareVersions(n.version, after) > 0 && compareVersions(n.version, upTo) <= 0)
+}

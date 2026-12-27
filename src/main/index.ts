@@ -1,13 +1,20 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, safeStorage, session as electronSession, shell } from 'electron'
 import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
 import { KnownHosts } from './knownHosts'
+import { RELEASES_PAGE } from './releases'
 import { SessionManager } from './sessionManager'
 import { SettingsStore } from './settingsStore'
+import { createUpdateEngine } from './updateEngine'
+import { Updater } from './updater'
+import { takeWhatsNew } from './whatsNew'
 import type { HostKeyCheck } from './knownHosts'
 import type { HostKeyInfo } from './transport/types'
+import { tagOfVersion } from '@shared/version'
+import type { ReleaseNotes } from '@shared/whatsNew'
 
 let sessions: SessionManager | null = null
 
@@ -100,6 +107,19 @@ async function confirmHostKey(
   return response === 1
 }
 
+// Notes for the "What's new" box: only on the first start after an update.
+// Skipped when running from source, which shares the installed app's data.
+function whatsNewOnStart(userData: string): ReleaseNotes[] {
+  if (!app.isPackaged) return []
+  const existingUser = ['devices.json', 'settings.json', 'known_hosts.json'].some((f) => existsSync(join(userData, f)))
+  try {
+    return takeWhatsNew(join(userData, 'app-state.json'), app.getVersion(), existingUser)
+  } catch (err) {
+    console.error('Could not record the app version:', err)
+    return []
+  }
+}
+
 // The renderer may use the clipboard (terminal copy/paste) and nothing else:
 // no camera, microphone, location, notifications, etc.
 const ALLOWED_PERMISSIONS = new Set(['clipboard-read', 'clipboard-sanitized-write'])
@@ -112,6 +132,7 @@ app.whenReady().then(() => {
 
   const win = createWindow()
   const userData = app.getPath('userData')
+  const whatsNew = whatsNewOnStart(userData)
   const devices = new DeviceStore(join(userData, 'devices.json'))
   const settings = new SettingsStore(join(userData, 'settings.json'))
   // OS-encrypted (DPAPI on Windows); only ciphertext reaches the disk.
@@ -133,7 +154,17 @@ app.whenReady().then(() => {
     credentials,
     autoReconnect: () => settings.get().autoReconnect
   })
-  registerIpc({ win, devices, sessions, settings, credentials })
+  const updater = new Updater({
+    engine: createUpdateEngine(),
+    currentVersion: app.getVersion(),
+    betas: () => settings.get().betaUpdates,
+    packaged: app.isPackaged,
+    // Set by electron-builder's portable launcher.
+    portable: process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined,
+    openDownloadPage: (version) => void shell.openExternal(`${RELEASES_PAGE}/tag/${tagOfVersion(version)}`),
+    onState: (state) => send('update:changed', state)
+  })
+  registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew })
 })
 
 app.on('before-quit', () => sessions?.closeAll())

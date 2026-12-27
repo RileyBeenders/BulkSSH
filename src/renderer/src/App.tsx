@@ -5,6 +5,8 @@ import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
+import { displayVersion } from '@shared/version'
+import type { ReleaseNotes } from '@shared/whatsNew'
 import { bridge } from './bridge'
 import { BroadcastBar } from './components/BroadcastBar'
 import { formatResults, type BroadcastRun } from './broadcast'
@@ -17,6 +19,7 @@ import { Pager } from './components/Pager'
 import { SecretPrompt } from './components/SecretPrompt'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Tile } from './components/Tile'
+import { WhatsNew } from './components/WhatsNew'
 import {
   bufferText,
   disposeTerminal,
@@ -52,6 +55,8 @@ export function App(): React.JSX.Element {
   const [revealId, setRevealId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing>(null)
   const [showSettings, setShowSettings] = useState(false)
+  // Non-empty only on the first start after an update.
+  const [whatsNew, setWhatsNew] = useState<ReleaseNotes[]>([])
   const [prompts, setPrompts] = useState<PromptEntry[]>([])
   // "Edit list" mode: pick several devices to delete at once.
   const [selecting, setSelecting] = useState(false)
@@ -79,6 +84,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!bridge) return
     void bridge.getVersion().then(setVersion)
+    void bridge.whatsNew.get().then(setWhatsNew)
     void bridge.settings.get().then(setSettings)
     void bridge.devices.list().then(setDevices)
     void refreshCredentials()
@@ -110,7 +116,13 @@ export function App(): React.JSX.Element {
     return s === 'connecting' || s === 'connected' || s === 'reconnecting'
   }
   const isConnected = (id: string): boolean => statusOf(id) === 'connected'
-  const modalOpen = editing !== null || showSettings || prompts.length > 0 || confirmation !== null || confirmDelete
+  const modalOpen =
+    editing !== null ||
+    showSettings ||
+    prompts.length > 0 ||
+    confirmation !== null ||
+    confirmDelete ||
+    whatsNew.length > 0
 
   useEffect(() => {
     if (!revealId) return
@@ -546,7 +558,7 @@ export function App(): React.JSX.Element {
           ) : (
             <>
               <span className="muted grow">
-                {bridge ? `BulkSSH ${version}` : 'Browser preview: SSH is only available in the BulkSSH app'}
+                {bridge ? `BulkSSH ${displayVersion(version)}` : 'Browser preview: SSH is only available in the BulkSSH app'}
               </span>
               <button
                 onClick={() => setSelecting(true)}
@@ -654,11 +666,23 @@ export function App(): React.JSX.Element {
       {showSettings && (
         <SettingsDialog
           settings={settings}
+          version={version}
+          liveCount={liveCount}
           onClose={() => setShowSettings(false)}
+          onChanged={setSettings}
           onSaved={(s) => {
             setSettings(s)
             setShowSettings(false)
             if (activeId && openSet.has(activeId)) setRevealId(activeId)
+          }}
+        />
+      )}
+      {whatsNew.length > 0 && (
+        <WhatsNew
+          notes={whatsNew}
+          onClose={() => {
+            setWhatsNew([])
+            void bridge?.whatsNew.dismiss()
           }}
         />
       )}

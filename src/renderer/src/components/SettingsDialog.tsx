@@ -2,14 +2,19 @@ import { useState, type FormEvent } from 'react'
 import { MAX_BROADCAST_TIMEOUT_SEC, MAX_PAGE_SIZE, validateSettings, type Settings } from '@shared/settings'
 import { bridge } from '../bridge'
 import { Modal } from './Modal'
+import { UpdateSection } from './UpdateSection'
 
 interface Props {
   settings: Settings
+  version: string
+  liveCount: number
   onSaved: (settings: Settings) => void
+  // Settings that apply at once, without closing the dialog.
+  onChanged: (settings: Settings) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ settings, onSaved, onClose }: Props): React.JSX.Element {
+export function SettingsDialog({ settings, version, liveCount, onSaved, onChanged, onClose }: Props): React.JSX.Element {
   const [pageSize, setPageSize] = useState(String(settings.pageSize))
   const [timeout, setTimeoutSec] = useState(String(settings.broadcastTimeoutSec))
   const [autoReconnect, setAutoReconnect] = useState(settings.autoReconnect)
@@ -17,11 +22,25 @@ export function SettingsDialog({ settings, onSaved, onClose }: Props): React.JSX
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
-    const next: Settings = { pageSize: Number(pageSize), broadcastTimeoutSec: Number(timeout), autoReconnect }
+    const next: Settings = {
+      pageSize: Number(pageSize),
+      broadcastTimeoutSec: Number(timeout),
+      autoReconnect,
+      betaUpdates: settings.betaUpdates
+    }
     const problems = validateSettings(next)
     if (problems.length > 0) return setErrors(problems)
     try {
       onSaved(bridge ? await bridge.settings.save(next) : next)
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : String(err)])
+    }
+  }
+
+  const changeBetas = async (betaUpdates: boolean): Promise<void> => {
+    const next = { ...settings, betaUpdates }
+    try {
+      onChanged(bridge ? await bridge.settings.save(next) : next)
     } catch (err) {
       setErrors([err instanceof Error ? err.message : String(err)])
     }
@@ -43,6 +62,12 @@ export function SettingsDialog({ settings, onSaved, onClose }: Props): React.JSX
           <input type="checkbox" checked={autoReconnect} onChange={(e) => setAutoReconnect(e.target.checked)} />
           Reconnect automatically when a connection drops (up to 5 tries)
         </label>
+        <UpdateSection
+          version={version}
+          betas={settings.betaUpdates}
+          onBetasChange={(on) => void changeBetas(on)}
+          liveCount={liveCount}
+        />
         {errors.length > 0 && (
           <ul className="errors">
             {errors.map((err) => (

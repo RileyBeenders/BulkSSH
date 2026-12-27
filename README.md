@@ -10,15 +10,18 @@ A Windows app for working with many SSH devices at once: servers, Raspberry Pis,
 - **Broadcast a command** to ticked devices and see each one's output and exit code.
 - **Safety:** risky commands such as `reboot` or `rm -r` need confirming before they reach several devices, and host keys are never accepted silently.
 - **Saved passwords (optional)**, encrypted with your Windows account. Dropped connections **reconnect automatically**.
+- **Updates itself:** ⚙ → **Check for updates** → **Update Now** (the portable version opens the download page instead). You can also opt into betas or go back to an earlier version.
 
 ## Install
 
 Download from the [latest release](https://github.com/RileyBeenders/BulkSSH/releases/latest):
 
-- `BulkSSH-Setup-1.0.0.exe`: installer, for your user only (no admin rights needed).
-- `BulkSSH-1.0.0-portable.exe`: single file, nothing to install.
+- `BulkSSH-Setup-<version>.exe`: installer, for your user only (no admin rights needed).
+- `BulkSSH-<version>-portable.exe`: single file, nothing to install.
 
 The app isn't code-signed yet, so Windows SmartScreen will warn on first run: choose **More info → Run anyway**. Your devices and settings are kept in `%APPDATA%\bulkssh`.
+
+Versions `2.A.X` add one feature at a time (`A` is the feature, `X` its revision). Releases tagged `beta-v…` are early builds; `v…` are stable. Version 3 will be the stable release.
 
 ## Quick start
 
