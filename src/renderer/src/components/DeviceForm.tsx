@@ -11,6 +11,7 @@ import {
 } from '@shared/device'
 import { formatHost, parseHostList, planDevices } from '@shared/hosts'
 import { bridge } from '../bridge'
+import { Icon } from './Icon'
 import { Modal } from './Modal'
 
 export interface DeviceFormResult {
@@ -202,7 +203,7 @@ export function DeviceForm(props: Props): React.JSX.Element {
         )}
         {device && hasSavedSecret && (
           <div className="row saved-row">
-            <span className="muted grow">🔑 The sign-in details for this device are saved.</span>
+            <span className="muted grow"><Icon name="key" /> The sign-in details for this device are saved.</span>
             <button type="button" onClick={() => void onForgetSecret(device.id)}>
               Forget it
             </button>

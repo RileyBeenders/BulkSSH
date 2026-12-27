@@ -1,5 +1,6 @@
 import type { Device } from '@shared/device'
 import type { SessionStatus } from '@shared/session'
+import { Icon } from './Icon'
 
 interface Props {
   devices: Device[]
@@ -70,8 +71,7 @@ export function DeviceList(props: Props): React.JSX.Element {
                 {d.name}
                 {props.savedSecrets.has(d.id) && (
                   <span className="saved-secret" title="Password or passphrase saved (encrypted by Windows)">
-                    {' '}
-                    🔑
+                    <Icon name="key" />
                   </span>
                 )}
               </span>
@@ -84,18 +84,18 @@ export function DeviceList(props: Props): React.JSX.Element {
               <span className="row-actions" onClick={(e) => e.stopPropagation()}>
                 {live ? (
                   <button onClick={() => props.onDisconnect(d)} title="Disconnect" aria-label={`Disconnect ${d.name}`}>
-                    ■
+                    <Icon name="stop" />
                   </button>
                 ) : (
                   <button className="primary" onClick={() => props.onConnect(d)} title="Connect" aria-label={`Connect ${d.name}`}>
-                    ▶
+                    <Icon name="play" />
                   </button>
                 )}
                 <button onClick={() => props.onEdit(d)} title="Edit" aria-label={`Edit ${d.name}`}>
-                  ✎
+                  <Icon name="edit" />
                 </button>
                 <button onClick={() => props.onDelete(d)} title="Delete" aria-label={`Delete ${d.name}`}>
-                  ✕
+                  <Icon name="close" />
                 </button>
               </span>
             )}

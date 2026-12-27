@@ -10,6 +10,14 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.3.0',
+    changes: [
+      'A new look, with rounded tiles and one blue accent. It is light or dark, following Windows.',
+      "Terminals use the colors and font of your PC's Command Prompt.",
+      'Small tiles keep their buttons, and long names get more room in the device list.'
+    ]
+  },
+  {
     version: '2.1.0',
     changes: [
       'Sign in to servers that ask for more than one thing: a key file, a password and a passphrase, in any combination.',

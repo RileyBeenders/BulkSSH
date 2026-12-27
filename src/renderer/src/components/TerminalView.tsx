@@ -9,5 +9,5 @@ export function TerminalView({ deviceId }: { deviceId: string }): React.JSX.Elem
     return attachTerminal(deviceId, ref.current)
   }, [deviceId])
 
-  return <div className="terminal" ref={ref} />
+  return <div className="screen" ref={ref} />
 }

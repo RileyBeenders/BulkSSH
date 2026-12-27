@@ -1,4 +1,5 @@
 import type { ExecResult } from '@shared/session'
+import { Icon } from './Icon'
 import { describe, formatMs, succeeded, type BroadcastRun } from '../broadcast'
 
 interface Props {
@@ -24,7 +25,7 @@ export function BroadcastResults({ run, onClose, onExport }: Props): React.JSX.E
           Export
         </button>
         <button onClick={onClose} aria-label="Close results" title="Close results">
-          ✕
+          <Icon name="close" />
         </button>
       </header>
       <ul>

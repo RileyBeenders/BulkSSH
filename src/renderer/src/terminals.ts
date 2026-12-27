@@ -1,5 +1,6 @@
 import { FitAddon } from '@xterm/addon-fit'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type ITerminalOptions } from '@xterm/xterm'
+import { DEFAULT_TERMINAL_THEME, type TerminalTheme } from '@shared/terminalTheme'
 import { clipboardAction, isAppShortcut } from '@shared/keys'
 import { bridge } from './bridge'
 
@@ -38,6 +39,38 @@ function pasteInto(term: Terminal): void {
   void navigator.clipboard.readText().then((text) => {
     if (text) term.paste(text)
   })
+}
+
+let look = lookOf(DEFAULT_TERMINAL_THEME)
+
+function lookOf(theme: TerminalTheme): ITerminalOptions {
+  const [black, red, green, yellow, blue, magenta, cyan, white, ...bright] = theme.ansi
+  const [brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite] = bright
+  return {
+    fontFamily: theme.fontFamily,
+    cursorStyle: theme.cursorStyle,
+    theme: {
+      foreground: theme.foreground,
+      background: theme.background,
+      cursor: theme.cursor,
+      cursorAccent: theme.background,
+      selectionBackground: `${theme.foreground}4d`,
+      ...{ black, red, green, yellow, blue, magenta, cyan, white },
+      ...{ brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite }
+    }
+  }
+}
+
+// Restyles every open terminal, and the ones opened later.
+export function applyTerminalTheme(theme: TerminalTheme): void {
+  look = lookOf(theme)
+  document.documentElement.style.setProperty('--term-bg', theme.background)
+  document.documentElement.style.setProperty('--term-fg', theme.foreground)
+  for (const e of entries.values()) {
+    Object.assign(e.term.options, look)
+    // A new font has a new character size.
+    if (e.el.clientWidth > 0) e.fit.fit()
+  }
 }
 
 export function hasTerminal(deviceId: string): boolean {
@@ -102,10 +135,9 @@ function entry(deviceId: string): Entry {
   if (!e) {
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: '"Cascadia Mono", Consolas, monospace',
       fontSize: 13,
       scrollback: 5000,
-      theme: { background: '#0f1115' }
+      ...look
     })
     const fit = new FitAddon()
     term.loadAddon(fit)
