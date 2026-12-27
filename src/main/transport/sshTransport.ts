@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto'
-import { Client, type ClientChannel, type ConnectConfig } from 'ssh2'
-import type { ExecOptions, ExecOutcome, HostKeyVerifier, Transport } from './types'
+import { Client, type AnyAuthMethod, type ClientChannel, type ConnectConfig } from 'ssh2'
+import { SshLogin, type LoginCredentials } from './sshLogin'
+import { LoginFailed, type ExecOptions, type ExecOutcome, type HostKeyVerifier, type Transport } from './types'
 
-export interface SshTransportOptions {
+export interface SshTransportOptions extends LoginCredentials {
   host: string
   port: number
   username: string
-  password?: string
-  privateKey?: Buffer
-  passphrase?: string
   cols: number
   rows: number
   verifyHostKey: HostKeyVerifier
@@ -24,7 +22,12 @@ export class SshTransport implements Transport {
   private closed = false
   private hostKeyRejected = false
 
-  constructor(private readonly opts: SshTransportOptions) {}
+  private readonly login: SshLogin
+  private failSetup: (err: Error) => void = () => {}
+
+  constructor(private readonly opts: SshTransportOptions) {
+    this.login = new SshLogin(opts.username, opts, () => this.failSetup(this.login.failure()))
+  }
 
   connect(): Promise<void> {
     const { opts } = this
@@ -34,13 +37,9 @@ export class SshTransport implements Transport {
         if (settled) return
         settled = true
         this.client.end()
-        reject(new Error(this.describeError(err)))
+        reject(isLoginError(err) && !this.hostKeyRejected ? this.login.failure() : new Error(this.describeError(err)))
       }
-
-      this.client.on('keyboard-interactive', (_name, _instr, _lang, prompts, finish) => {
-        // Network gear often uses keyboard-interactive instead of plain password auth.
-        finish(prompts.map(() => opts.password ?? ''))
-      })
+      this.failSetup = fail
 
       this.client.on('ready', () => {
         this.client.shell({ term: 'xterm-256color', cols: opts.cols, rows: opts.rows }, (err, stream) => {
@@ -71,7 +70,10 @@ export class SshTransport implements Transport {
         username: opts.username,
         readyTimeout: opts.readyTimeoutMs ?? 20000,
         keepaliveInterval: 15000,
-        tryKeyboard: opts.password !== undefined,
+        authHandler: (methods, partial, next) => {
+          // The types only allow a method here, but ssh2 takes false for "give up".
+          next(this.login.next(methods, partial) as AnyAuthMethod)
+        },
         hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
           const info = { host: opts.host, port: opts.port, ...describeHostKey(key) }
           opts.verifyHostKey(info).then(
@@ -85,12 +87,6 @@ export class SshTransport implements Transport {
             }
           )
         }
-      }
-      if (opts.privateKey) {
-        config.privateKey = opts.privateKey
-        if (opts.passphrase) config.passphrase = opts.passphrase
-      } else if (opts.password !== undefined) {
-        config.password = opts.password
       }
 
       try {
@@ -186,10 +182,13 @@ export class SshTransport implements Transport {
       case 'ECONNRESET':
         return 'Connection was reset'
     }
-    if (err.level === 'client-authentication') return 'Authentication failed'
     if (err.level === 'client-timeout') return 'Timed out waiting for the device to respond'
     return err.message
   }
+}
+
+function isLoginError(err: Error & { level?: string }): boolean {
+  return err instanceof LoginFailed || err.level === 'client-authentication'
 }
 
 // A raw SSH public key blob starts with a length-prefixed algorithm name.

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dangerReasons, LineTracker } from '@shared/danger'
-import type { Device } from '@shared/device'
+import {
+  allExtras,
+  extraSecrets,
+  withExtras,
+  type Device,
+  type LoginSecrets,
+  type ServerSecret
+} from '@shared/device'
 import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
@@ -37,6 +44,8 @@ interface PromptEntry {
   key: number
   device: Device
   message?: string
+  // Extras found out while signing in that the device's settings don't mention yet.
+  wants?: ServerSecret[]
   // Queued by a bulk action (Connect all, adding several devices): offer the
   // same password for the rest of the queue by default.
   bulk?: boolean
@@ -260,14 +269,25 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const enqueuePrompt = useCallback((device: Device, message?: string, bulk = false) => {
+  const enqueuePrompt = useCallback((device: Device, message?: string, bulk = false, wants?: ServerSecret[]) => {
     setPrompts((q) =>
-      q.some((p) => p.device.id === device.id) ? q : [...q, { key: ++promptKey, device, message, bulk }]
+      q.some((p) => p.device.id === device.id) ? q : [...q, { key: ++promptKey, device, message, bulk, wants }]
     )
   }, [])
 
+  // A login that took an extra password or passphrase: note that on the device,
+  // so the next prompt asks for everything at once.
+  const rememberExtras = async (deviceId: string, used: LoginSecrets): Promise<void> => {
+    const device = devicesRef.current.find((d) => d.id === deviceId)
+    if (!bridge || !device) return
+    const extras = allExtras(device.auth, givenExtras(used))
+    if (extras.length === extraSecrets(device.auth).length) return
+    const saved = await bridge.devices.save({ ...device, auth: withExtras(device.auth, extras) })
+    setDevices((ds) => ds.map((d) => (d.id === saved.id ? saved : d)))
+  }
+
   const connect = useCallback(
-    async (device: Device, secret?: string, reveal = true, remember?: boolean) => {
+    async (device: Device, secrets?: LoginSecrets, reveal = true, remember?: boolean) => {
       if (!bridge) return
       setOpenIds((ids) => (ids.includes(device.id) ? ids : [...ids, device.id]))
       if (reveal) {
@@ -275,20 +295,25 @@ export function App(): React.JSX.Element {
         setRevealId(device.id)
       }
       const term = getTerminal(device.id)
-      const result = await bridge.session.connect({ deviceId: device.id, secret, remember, cols: term.cols, rows: term.rows })
+      const result = await bridge.session.connect({ deviceId: device.id, secrets, remember, cols: term.cols, rows: term.rows })
       if (remember !== undefined || !result.ok) void refreshCredentials()
       if (result.ok) {
         // The tile was usually fitted while connecting; send the final size.
         bridge.session.resize(device.id, term.cols, term.rows)
+        if (secrets) await rememberExtras(device.id, secrets)
       } else if (result.needsSecret) {
-        enqueuePrompt(device, secret === undefined ? undefined : result.message)
+        // Keep asking for what was needed so far, plus what the server asked for now.
+        const wants = allExtras(device.auth, [...givenExtras(secrets), ...(result.wants ? [result.wants] : [])])
+        enqueuePrompt(device, secrets || result.wants ? result.message : undefined, false, wants)
       }
     },
     [enqueuePrompt]
   )
 
-  // Password devices are prompted for, unless a password is saved.
-  const needsPrompt = (device: Device): boolean => device.auth.type === 'password' && !savedSecrets.has(device.id)
+  // Devices that need more than a key are prompted for, unless it is saved.
+  // (Whether a key has a passphrase only shows when connecting.)
+  const needsPrompt = (device: Device): boolean =>
+    (device.auth.type === 'password' || extraSecrets(device.auth).length > 0) && !savedSecrets.has(device.id)
 
   const onConnect = (device: Device): void => {
     if (needsPrompt(device)) enqueuePrompt(device)
@@ -442,19 +467,19 @@ export function App(): React.JSX.Element {
     setEditing(null)
     if (saved.length > 0) setActiveId(saved[0].id)
     if (connectNow) connectMany(saved)
+    // Changing how a device signs in forgets what was saved for it.
+    void refreshCredentials()
   }
 
-  // Password prompts are handled one at a time, in the order requested.
+  // Sign-in prompts are handled one at a time, in the order requested.
   const prompt = prompts[0]
-  const otherPasswordPrompts = prompt?.device.auth.type === 'password'
-    ? prompts.slice(1).filter((p) => p.device.auth.type === 'password')
-    : []
+  const sameLoginPrompts = prompt ? prompts.slice(1).filter((p) => loginShape(p) === loginShape(prompt)) : []
 
-  const submitPrompt = (secret: string, useForOthers: boolean, remember: boolean): void => {
-    const reuse = useForOthers ? otherPasswordPrompts : []
+  const submitPrompt = (secrets: LoginSecrets, useForOthers: boolean, remember: boolean): void => {
+    const reuse = useForOthers ? sameLoginPrompts : []
     setPrompts((q) => q.filter((p) => p !== prompt && !reuse.includes(p)))
-    void connect(prompt.device, secret, true, remember)
-    for (const p of reuse) void connect(p.device, secret, false, remember)
+    void connect(prompt.device, secrets, true, remember)
+    for (const p of reuse) void connect(p.device, secrets, false, remember)
   }
 
   const liveCount = devices.filter((d) => isLive(d.id)).length
@@ -719,7 +744,8 @@ export function App(): React.JSX.Element {
           key={prompt.key}
           device={prompt.device}
           message={prompt.message}
-          othersWaiting={otherPasswordPrompts.length}
+          wants={prompt.wants}
+          othersWaiting={sameLoginPrompts.length}
           defaultUseForOthers={!!prompt.bulk}
           onClose={() => setPrompts((q) => q.filter((p) => p !== prompt))}
           onSubmit={submitPrompt}
@@ -729,6 +755,15 @@ export function App(): React.JSX.Element {
     </div>
   )
 }
+
+// Prompts with the same shape can share one answer: the same key file (or none)
+// and the same questions.
+function loginShape({ device, wants }: PromptEntry): string {
+  return JSON.stringify([device.auth.type === 'key' ? device.auth.keyPath : null, allExtras(device.auth, wants ?? [])])
+}
+
+const givenExtras = (secrets: LoginSecrets = {}): ServerSecret[] =>
+  (['password', 'passphrase'] as const).filter((s) => secrets[s] !== undefined)
 
 // Status changes are also written into the device's terminal so the history
 // of connects/disconnects stays visible in the scrollback. Tiles that were

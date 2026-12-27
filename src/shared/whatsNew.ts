@@ -10,6 +10,14 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.1.0',
+    changes: [
+      'Sign in to servers that ask for more than one thing: a key file, a password and a passphrase, in any combination.',
+      'Tick The server also asks for a passphrase on a device, or just connect: BulkSSH asks when the server wants more.',
+      'Connecting several devices with the same login asks for it once, now for key files too.'
+    ]
+  },
+  {
     version: '2.0.1',
     changes: [
       'BulkSSH looks for a newer version each time it starts and asks before installing it. You can skip a release.',

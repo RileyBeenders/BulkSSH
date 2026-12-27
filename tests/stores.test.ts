@@ -128,24 +128,24 @@ export const fakeCipher = (available = true): Cipher => ({
 describe('CredentialStore', () => {
   it('saves only ciphertext and reads it back after a restart', () => {
     const path = join(dir, 'credentials.json')
-    new CredentialStore(path, fakeCipher()).set('dev-1', 'hunter2')
+    new CredentialStore(path, fakeCipher()).set('dev-1', { password: 'hunter2' }, 'password')
     expect(readFileSync(path, 'utf8')).not.toContain('hunter2')
     const reloaded = new CredentialStore(path, fakeCipher())
-    expect(reloaded.get('dev-1')).toBe('hunter2')
+    expect(reloaded.get('dev-1', 'password')).toEqual({ password: 'hunter2' })
     expect(reloaded.savedIds()).toEqual(['dev-1'])
   })
 
   it('forgets secrets', () => {
     const path = join(dir, 'credentials.json')
     const store = new CredentialStore(path, fakeCipher())
-    store.set('dev-1', 'a')
+    store.set('dev-1', { password: 'a' }, 'password')
     store.delete('dev-1')
     expect(new CredentialStore(path, fakeCipher()).has('dev-1')).toBe(false)
   })
 
   it('refuses to save when OS encryption is unavailable', () => {
     const store = new CredentialStore(join(dir, 'credentials.json'), fakeCipher(false))
-    expect(() => store.set('dev-1', 'a')).toThrow('Secure storage is not available')
+    expect(() => store.set('dev-1', { password: 'a' }, 'password')).toThrow('Secure storage is not available')
     expect(existsSync(join(dir, 'credentials.json'))).toBe(false)
   })
 
@@ -153,7 +153,29 @@ describe('CredentialStore', () => {
     const path = join(dir, 'credentials.json')
     writeFileSync(path, JSON.stringify({ version: 1, secrets: { 'dev-1': Buffer.from([0xff, 1]).toString('base64') } }))
     const store = new CredentialStore(path, fakeCipher())
-    expect(store.get('dev-1')).toBeUndefined()
+    expect(store.get('dev-1', 'password')).toBeUndefined()
     expect(store.has('dev-1')).toBe(false)
+  })
+
+  it('keeps the main secret where versions before 2.1 look for it', () => {
+    const path = join(dir, 'credentials.json')
+    const store = new CredentialStore(path, fakeCipher())
+    store.set('key-dev', { keyPassphrase: 'unlock', password: 'pw' }, 'keyPassphrase')
+    store.set('extra-only', { password: 'pw' }, 'keyPassphrase')
+    const file = JSON.parse(readFileSync(path, 'utf8'))
+    expect(file.secrets).toEqual({ 'key-dev': fakeCipher().encrypt('unlock').toString('base64') })
+
+    const reloaded = new CredentialStore(path, fakeCipher())
+    expect(reloaded.get('key-dev', 'keyPassphrase')).toEqual({ keyPassphrase: 'unlock', password: 'pw' })
+    expect(reloaded.savedIds().sort()).toEqual(['extra-only', 'key-dev'])
+    reloaded.delete('extra-only')
+    expect(new CredentialStore(path, fakeCipher()).savedIds()).toEqual(['key-dev'])
+  })
+
+  it('replaces everything saved before, extras included', () => {
+    const store = new CredentialStore(join(dir, 'credentials.json'), fakeCipher())
+    store.set('dev-1', { password: 'a', passphrase: 'b' }, 'password')
+    store.set('dev-1', { password: 'c' }, 'password')
+    expect(store.get('dev-1', 'password')).toEqual({ password: 'c' })
   })
 })

@@ -3,8 +3,12 @@
 //   npm run dev:ssh                 -> one server on 127.0.0.1:2222
 //   npm run dev:ssh -- --count 4    -> servers on 2222..2225
 //   npm run dev:ssh -- --password x -> use "x" instead of "dev"
+//   npm run dev:ssh -- --login password,passphrase
+//                                   -> ask for several things in this order:
+//                                      key, password, passphrase
 //
-// Login with any username and the password "dev". The shell is a small fake
+// Login with any username and the password "dev" (passphrase "phrase", any
+// key). The shell is a small fake
 // shell (no access to this machine): help, echo, whoami, hostname, date,
 // size, sleep, fail, fail-on, clear, exit. The same commands work as exec
 // commands (BulkSSH broadcast) and return real exit codes. `tui` (shell
@@ -21,7 +25,16 @@ import ssh2 from 'ssh2'
 const { Server, utils } = ssh2
 const passwordArg = process.argv.indexOf('--password')
 const PASSWORD = passwordArg > 0 && process.argv[passwordArg + 1] ? process.argv[passwordArg + 1] : 'dev'
+const PASSPHRASE = 'phrase'
 const BASE_PORT = 2222
+
+const loginArg = process.argv.indexOf('--login')
+const LOGIN_STEPS = (loginArg > 0 ? process.argv[loginArg + 1] : 'password').split(',')
+const METHODS = { key: 'publickey', password: 'password', passphrase: 'keyboard-interactive' }
+if (LOGIN_STEPS.some((s) => !(s in METHODS))) {
+  console.error('--login takes a comma-separated list of: key, password, passphrase')
+  process.exit(1)
+}
 
 const countArg = process.argv.indexOf('--count')
 const count = countArg > 0 ? Math.max(1, Number(process.argv[countArg + 1]) || 1) : 1
@@ -42,16 +55,31 @@ const fingerprint = 'SHA256:' + createHash('sha256').update(publicBlob).digest('
 
 for (let i = 0; i < count; i++) startServer(BASE_PORT + i, `dev-device-${i + 1}`)
 console.log(`Host key fingerprint: ${fingerprint}`)
-console.log(`Password for any username: ${PASSWORD}`)
+console.log(`Login steps: ${LOGIN_STEPS.join(', then ')}`)
+console.log(`Password for any username: ${PASSWORD} (passphrase: ${PASSPHRASE})`)
 
 function startServer(port, hostname) {
   const server = new Server({ hostKeys: [hostKey] }, (client) => {
     let username = ''
+    let done = 0
     client.on('error', () => {})
     client.on('authentication', (ctx) => {
       username = ctx.username
-      if (ctx.method === 'password' && ctx.password === PASSWORD) return ctx.accept()
-      ctx.reject(['password'])
+      const method = METHODS[LOGIN_STEPS[done]]
+      if (ctx.method !== method) return ctx.reject([method])
+      const answer = (ok) => {
+        if (!ok) return ctx.reject([method])
+        if (++done === LOGIN_STEPS.length) return ctx.accept()
+        ctx.reject([METHODS[LOGIN_STEPS[done]]], true)
+      }
+      if (method === 'password') return answer(ctx.password === PASSWORD)
+      if (method === 'keyboard-interactive') {
+        return ctx.prompt([{ prompt: 'Passphrase: ', echo: false }], (answers) => answer(answers[0] === PASSPHRASE))
+      }
+      // Any key will do, but the client must prove it holds it.
+      if (!ctx.signature) return ctx.accept()
+      const key = utils.parseKey(`${ctx.key.algo} ${ctx.key.data.toString('base64')}`)
+      answer(!(key instanceof Error) && key.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)
     })
     client.on('ready', () => {
       client.on('session', (accept) => {

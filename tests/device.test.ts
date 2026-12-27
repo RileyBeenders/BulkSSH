@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeDevice, validateDevice, type DeviceInput } from '@shared/device'
+import { allExtras, normalizeDevice, validateDevice, type DeviceInput } from '@shared/device'
 
 const valid: DeviceInput = {
   name: 'router-1',
@@ -54,5 +54,26 @@ describe('normalizeDevice', () => {
       username: 'admin',
       auth: { type: 'password' }
     })
+  })
+
+  it('keeps extra login steps that are on, and drops the rest', () => {
+    const auth = (a: unknown) => normalizeDevice({ ...valid, auth: a } as DeviceInput, 'x').auth
+    expect(auth({ type: 'password', passphrase: true, password: true })).toEqual({ type: 'password', passphrase: true })
+    expect(auth({ type: 'key', keyPath: 'k', password: true, passphrase: false })).toEqual({
+      type: 'key',
+      keyPath: 'k',
+      password: true
+    })
+  })
+
+  it('adds newly found login steps to the known ones', () => {
+    expect(allExtras({ type: 'key', keyPath: 'k', passphrase: true }, ['password'])).toEqual(['password', 'passphrase'])
+    // A password is a password device's main login, never an extra.
+    expect(allExtras({ type: 'password' }, ['password', 'passphrase'])).toEqual(['passphrase'])
+  })
+
+  it('never accepts a secret in place of an on/off option', () => {
+    const auth = { type: 'password', passphrase: 'open sesame' }
+    expect(validateDevice({ ...valid, auth })).toEqual(['Invalid auth options'])
   })
 })

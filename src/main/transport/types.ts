@@ -1,3 +1,5 @@
+import type { ServerSecret } from '@shared/device'
+
 // Every connection type (SSH now; telnet, serial later) implements Transport,
 // so the session manager and UI never depend on a specific protocol library.
 
@@ -37,3 +39,17 @@ export interface HostKeyInfo {
 
 // Return true to trust the key and continue connecting.
 export type HostKeyVerifier = (info: HostKeyInfo) => Promise<boolean>
+
+// The server refused the login.
+export class LoginFailed extends Error {
+  // A password or passphrase was sent and not accepted.
+  readonly secretRejected: boolean
+  // The server asked for this, and it wasn't given.
+  readonly wants?: ServerSecret
+
+  constructor(message: string, details: { secretRejected?: boolean; wants?: ServerSecret } = {}) {
+    super(message)
+    this.secretRejected = details.secretRejected ?? false
+    this.wants = details.wants
+  }
+}

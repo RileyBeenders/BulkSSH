@@ -5,8 +5,16 @@ import { Server, utils, type ParsedKey, type PseudoTtyInfo, type WindowChangeInf
 // A tiny in-process SSH server for tests. Its shell sends "welcome\r\n" and
 // then echoes every input chunk back prefixed with "echo:".
 
+// One step of a login that needs several, in order.
+export type LoginStep =
+  | { method: 'password' | 'publickey' }
+  // Asks the questions one at a time, each in its own request.
+  | { method: 'keyboard-interactive'; questions: Array<{ prompt: string; answer: string }> }
+
 export interface TestServer {
   port: number
+  // Every password and answer clients sent, in order.
+  received: string[]
   ptys: PseudoTtyInfo[]
   resizes: WindowChangeInfo[]
   // Ends every client connection, like a network drop or device reboot.
@@ -19,6 +27,8 @@ export interface TestServerOptions {
   password?: string
   // OpenSSH-format public key line accepted for publickey auth.
   publicKey?: string
+  // Require all of these in order; without it any one accepted method is enough.
+  steps?: LoginStep[]
 }
 
 // ssh2's generateKeyPairSync('ed25519') emits a malformed key about 1 time in
@@ -35,22 +45,43 @@ export async function startTestServer(opts: TestServerOptions): Promise<TestServ
   const allowedKey = opts.publicKey ? (utils.parseKey(opts.publicKey) as ParsedKey) : null
   const ptys: PseudoTtyInfo[] = []
   const resizes: WindowChangeInfo[] = []
+  const received: string[] = []
 
   const clients = new Set<{ end: () => void }>()
   const server = new Server({ hostKeys: [hostKey] }, (client) => {
     clients.add(client)
     client.on('close', () => clients.delete(client))
     client.on('error', () => {})
+    const steps = opts.steps ?? []
+    let done = 0
     client.on('authentication', (ctx) => {
       if (ctx.username !== opts.username) return ctx.reject()
+      const step = steps[done]
+      if (step && ctx.method !== step.method) return ctx.reject([step.method])
+      const accept = (): void => {
+        if (++done >= steps.length) ctx.accept()
+        else ctx.reject([steps[done].method], true)
+      }
+      if (ctx.method === 'password') received.push(ctx.password)
       if (ctx.method === 'password' && opts.password !== undefined && ctx.password === opts.password) {
-        return ctx.accept()
+        return accept()
+      }
+      if (ctx.method === 'keyboard-interactive' && step?.method === 'keyboard-interactive') {
+        const ask = (i: number, ok: boolean): void => {
+          if (i === step.questions.length) return ok ? accept() : ctx.reject([step.method])
+          const { prompt, answer } = step.questions[i]
+          ctx.prompt([{ prompt, echo: false }], (answers) => {
+            received.push(...answers)
+            ask(i + 1, ok && answers[0] === answer)
+          })
+        }
+        return ask(0, true)
       }
       if (ctx.method === 'publickey' && allowedKey) {
         const wanted = allowedKey.getPublicSSH()
         if (ctx.key.algo !== allowedKey.type || !sameBytes(ctx.key.data, wanted)) return ctx.reject()
         if (!ctx.signature) return ctx.accept()
-        if (allowedKey.verify(ctx.blob!, ctx.signature, ctx.hashAlgo) === true) return ctx.accept()
+        if (allowedKey.verify(ctx.blob!, ctx.signature, ctx.hashAlgo) === true) return accept()
         return ctx.reject()
       }
       ctx.reject(['password', 'publickey'])
@@ -96,6 +127,7 @@ export async function startTestServer(opts: TestServerOptions): Promise<TestServ
   const { port } = server.address() as AddressInfo
   return {
     port,
+    received,
     ptys,
     resizes,
     dropAll: () => {

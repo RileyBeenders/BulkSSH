@@ -4,7 +4,7 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start. Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, and **2.1.0** sign-in with several secrets (key file, password, passphrase). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
 
 ## Versioning
 
@@ -31,7 +31,7 @@ v1 is SSH only, but all connections go through a transport interface so telnet, 
 - `npm run build`: typecheck and build to `out/`
 - `npm run dist`: build `dist/BulkSSH-Setup.exe` (per-user NSIS installer) and `dist/BulkSSH-portable.exe`. The names never hold a version: README links to `releases/latest/download/<name>`
 - `npm run icon`: regenerate `build/icon.png` from `scripts/generate-icon.mjs` (no dependencies)
-- `npm run dev:ssh`: local SSH server on `127.0.0.1:2222` for manual testing (`-- --count 4` for 2222–2225, `-- --password <pw>` to change the password). Any username, password `dev` by default. It runs a fake shell, never a real one; the same commands work over exec for broadcasts with real exit codes (`hostname`, `size`, `sleep <s>`, `fail [code]`, `fail-on <device number>`, …). `tui` is a full-screen test program (alternate screen, resize redraw, colours, arrow keys, cursor-position query) standing in for vim/top; `drop` cuts the connection to exercise auto-reconnect. Its host key lives in `.dev-ssh/` (gitignored).
+- `npm run dev:ssh`: local SSH server on `127.0.0.1:2222` for manual testing (`-- --count 4` for 2222–2225, `-- --password <pw>` to change the password, `-- --login key,password,passphrase` for a login with several steps in that order; passphrase `phrase`, any key). Any username, password `dev` by default. It runs a fake shell, never a real one; the same commands work over exec for broadcasts with real exit codes (`hostname`, `size`, `sleep <s>`, `fail [code]`, `fail-on <device number>`, …). `tui` is a full-screen test program (alternate screen, resize redraw, colours, arrow keys, cursor-position query) standing in for vim/top; `drop` cuts the connection to exercise auto-reconnect. Its host key lives in `.dev-ssh/` (gitignored).
 
 The Electron binary downloads itself on first run if missing (`node node_modules/electron/install.js` forces it).
 
@@ -42,7 +42,7 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `ipc.ts`: all IPC handlers; validates every argument and rejects other senders
   - `sessionManager.ts`: one session per device (keyed by deviceId), credentials (explicit, saved, or none), host-key checks, auto-reconnect, `writeMany` (mirroring), `exec` (broadcast; never throws, returns `{ ok: false }` instead) and `snapshot` (live sessions, for a reloaded window)
   - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the GitHub and electron-updater wiring), `releases.ts` (reads GitHub's release list), `whatsNew.ts` (which release notes to show on this start)
-  - `transport/`: `Transport` interface + `SshTransport`; new protocols go here. `exec` is optional on the interface (serial won't have it)
+  - `transport/`: `Transport` interface + `SshTransport`, with `sshLogin.ts` choosing what to send at each login step; new protocols go here. `exec` is optional on the interface (serial won't have it)
   - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
 - `src/preload/`: the only renderer bridge, exposed as `window.bulkssh`; types in `index.d.ts`
 - `src/renderer/src/`: React UI
@@ -97,9 +97,16 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - **Every release needs:** the new version in `package.json`, an entry in `RELEASE_NOTES` (`src/shared/whatsNew.ts`, enforced by a test), a `v<version>` or `beta-v<version>` tag, and the installer, its `.blockmap` and `latest.yml` **from the same build** attached to the release. Without `latest.yml` the app doesn't list the release.
 - To test without a real release: package with `--win dir -c.extraMetadata.version=<x>`, write `resources/app-update.yml` with a different `updaterCacheDirName`, and start it with `--host-resolver-rules` mapping `api.github.com:443` and `github.com:443` to a local HTTPS server plus `--ignore-certificate-errors`. Serve a release list and a `latest.yml` pointing at a stand-in exe.
 
+## Signing in
+
+- A device's main login is a password or a key file. `auth.password` / `auth.passphrase` (only present when `true`) mark what the server asks for on top; `extraSecrets`, `allExtras` and `withExtras` in `src/shared/device.ts` are the only places that read or build them.
+- Three secrets, never mixed up: `keyPassphrase` only unlocks the key file locally and must **never be sent to a server**; `password` and `passphrase` are sent.
+- `SshLogin` follows the methods the server still accepts (`ssh2`'s default handler tries each method once in a fixed order, so it can't do key-then-password). Server questions are matched by their text; a secret is used once per attempt.
+- When the server asks for something that wasn't given, `connect` returns `wants`; the prompt then asks for everything known so far, and a successful login saves the extra on the device (`rememberExtras` in `App.tsx`). Question text comes from the server, so control characters are stripped before it is shown.
+
 ## Secrets and host keys
 
-- Passwords and key passphrases are asked for at connect time. They are written to disk only if the user ticks "Remember", and then only as `safeStorage` ciphertext in `credentials.json` (DPAPI-protected key on Windows). The renderer never receives a saved secret, only which devices have one (`credentials:status`). A saved secret the device rejects is deleted. `devices.json` holds only host, port, username and key *path*.
+- Passwords and key passphrases are asked for at connect time. They are written to disk only if the user ticks "Remember", and then only as `safeStorage` ciphertext in `credentials.json` (DPAPI-protected key on Windows). The renderer never receives a saved secret, only which devices have one (`credentials:status`). A saved secret the device rejects is deleted, and so are a device's saved secrets when its login type or key file changes. In `credentials.json`, `secrets` holds the main secret exactly as versions before 2.1 expect (users can go back to them) and `extras` the rest. `devices.json` holds only host, port, username and key *path*.
 - Broadcast command history is kept in memory only, since commands can contain secrets.
 - Host keys are trust-on-first-use: unknown keys and changed keys both show a native dialog in the main process (the renderer cannot answer it). Never add a path that accepts keys silently.
 

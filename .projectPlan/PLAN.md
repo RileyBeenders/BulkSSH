@@ -135,12 +135,42 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | Version | Feature | Status |
 | --- | --- | --- |
 | 2.0.X | Updater | 2.0.1 |
+| 2.1.X | Sign-in with passphrase and password | 2.1.0 built, not released |
+| 2.2.X | "Trusted" on Windows | Planned |
+| 2.3.X | Reskin | Planned |
+| 2.4.X | Custom UI profiles | Planned |
+| 2.5.X | Pages (tabs) in the device menu | Planned |
+| 2.6.X | Scan for devices | Planned |
 
 ### 2.0: Updater
 
 - Built 2026-12-26: a **Check for updates** button in Settings; when a newer GitHub release exists, **Update Now** downloads it, closes the app, runs the installer silently and reopens. The first start of a new version shows a small "What's new" box, once. 1.0.0 has no updater, so moving to 2.0.0 is one last manual install.
 - Built 2026-12-26: **Opt into betas**, and a version list under Updates: **Stay up to date** or go back to an earlier version (2.0.0 or later).
 - 2.0.1, built 2026-12-26: BulkSSH checks at every start and asks **Update Now**, **Later** or **Skip this release**; a setting turns the question off. The installer and portable exe have no version in their names, so one download link always gives the newest version.
+
+### 2.1: Sign-in with passphrase and password
+
+- Built 2026-12-26: a device can need any mix of key file (with its own passphrase), password and passphrase. Each can be ticked in the device form or the sign-in box; if it isn't, BulkSSH notices what the server asks for, asks for it, and remembers that on the device. Still to confirm on the real secure servers.
+
+### 2.2: "Trusted" on Windows
+
+- No "Unblock" checkbox on work devices and no SmartScreen "More info → Run anyway" on personal ones, for both the installer and the program.
+
+### 2.3: Reskin
+
+- Match the design language of the owner's recent projects. Reference repos to be linked when this starts.
+
+### 2.4: Custom UI profiles
+
+- Profiles change the look and layout of the program, so skins and layouts can be made for certain tasks (dev, deployment, …). **Import profiles** and **Export profiles**. Groundwork for an idea in v3.0.
+
+### 2.5: Pages (tabs) in the device menu
+
+- Named tabs that hold saved devices. Right-click a device → **Move** → a submenu with the open tabs and **New tab**, which asks for a name.
+
+### 2.6: Scan for devices
+
+- Enter a range of IP addresses plus a username and a password (or a list of passwords); BulkSSH scans the range and connects to the devices it finds. Open question: the note on what the password list is for was cut off.
 
 ## Future roadmap (after v1)
 

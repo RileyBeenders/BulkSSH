@@ -1,5 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { validateDevice, type Device, type DeviceInput } from '@shared/device'
+import {
+  extraSecrets,
+  possibleExtras,
+  validateDevice,
+  withExtras,
+  type Device,
+  type DeviceAuth,
+  type DeviceInput,
+  type ServerSecret
+} from '@shared/device'
 import { formatHost, parseHostList, planDevices } from '@shared/hosts'
 import { bridge } from '../bridge'
 import { Modal } from './Modal'
@@ -32,6 +41,7 @@ export function DeviceForm(props: Props): React.JSX.Element {
   const [username, setUsername] = useState(device?.username ?? '')
   const [authType, setAuthType] = useState(device?.auth.type ?? 'password')
   const [keyPath, setKeyPath] = useState(device?.auth.type === 'key' ? device.auth.keyPath : '')
+  const [extras, setExtras] = useState<ServerSecret[]>(device ? extraSecrets(device.auth) : [])
   const [connect, setConnect] = useState(true)
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
@@ -44,7 +54,8 @@ export function DeviceForm(props: Props): React.JSX.Element {
   const many = parsed.entries.length > 1
   const reused = plan.filter((p) => p.existingId).length
   const toCreate = plan.length - reused
-  const auth = (): DeviceInput['auth'] => (authType === 'key' ? { type: 'key', keyPath } : { type: 'password' })
+  const mainAuth: DeviceAuth = authType === 'key' ? { type: 'key', keyPath } : { type: 'password' }
+  const auth = withExtras(mainAuth, extras)
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
@@ -54,8 +65,8 @@ export function DeviceForm(props: Props): React.JSX.Element {
     if (!bridge) return setErrors(['Saving devices only works in the BulkSSH app'])
 
     const inputs: DeviceInput[] = editing
-      ? [{ id: device.id, name, ...parsed.entries[0], username, auth: auth() }]
-      : plan.filter((p) => !p.existingId).map((p) => ({ name: p.name, host: p.host, port: p.port, username, auth: auth() }))
+      ? [{ id: device.id, name, ...parsed.entries[0], username, auth }]
+      : plan.filter((p) => !p.existingId).map((p) => ({ name: p.name, host: p.host, port: p.port, username, auth }))
     const problems = [...new Set(inputs.flatMap((input) => validateDevice(input)))]
     if (problems.length > 0) return setErrors(problems)
 
@@ -146,6 +157,21 @@ export function DeviceForm(props: Props): React.JSX.Element {
               </button>
             </div>
           )}
+          <div className="login-extras">
+            {possibleExtras(mainAuth).map((kind) => (
+              <label key={kind} className="inline">
+                <input
+                  type="checkbox"
+                  checked={extras.includes(kind)}
+                  onChange={(e) => setExtras((x) => (e.target.checked ? [...x, kind] : x.filter((k) => k !== kind)))}
+                />
+                The server also asks for a {kind}
+              </label>
+            ))}
+            <span className="hint">
+              Not sure? Leave {authType === 'key' ? 'these' : 'this'} unticked: BulkSSH asks if the server wants more.
+            </span>
+          </div>
         </fieldset>
         {!editing && plan.length > 0 && (many || reused > 0) && (
           <div className="host-preview" aria-label="Devices to add">
@@ -176,7 +202,7 @@ export function DeviceForm(props: Props): React.JSX.Element {
         )}
         {device && hasSavedSecret && (
           <div className="row saved-row">
-            <span className="muted grow">🔑 A {device.auth.type === 'key' ? 'key passphrase' : 'password'} is saved for this device.</span>
+            <span className="muted grow">🔑 The sign-in details for this device are saved.</span>
             <button type="button" onClick={() => void onForgetSecret(device.id)}>
               Forget it
             </button>

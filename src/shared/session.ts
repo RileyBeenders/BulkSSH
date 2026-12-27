@@ -1,3 +1,5 @@
+import type { LoginSecrets, ServerSecret } from './device'
+
 // Session state shared between main and renderer.
 // There is at most one session per device, so sessions are keyed by deviceId.
 
@@ -18,11 +20,10 @@ export interface SessionDataEvent {
 
 export interface ConnectRequest {
   deviceId: string
-  // Password, or key passphrase for key auth. When omitted, a saved secret
-  // is used if there is one.
-  secret?: string
-  // Save `secret` (encrypted by the OS) after a successful login; false
-  // forgets any saved one.
+  // When omitted, saved secrets are used if there are any.
+  secrets?: LoginSecrets
+  // Save `secrets` (encrypted by the OS) after a successful login; false
+  // forgets any saved ones.
   remember?: boolean
   cols: number
   rows: number
@@ -31,8 +32,9 @@ export interface ConnectRequest {
 export type ConnectResult =
   | { ok: true }
   // needsSecret: the key is encrypted and no (or a wrong) passphrase was given,
-  // or password auth was attempted without a password.
-  | { ok: false; message: string; needsSecret?: boolean }
+  // a password was missing or wrong, or the server asked for more. In that last
+  // case `wants` is what it asked for.
+  | { ok: false; message: string; needsSecret?: boolean; wants?: ServerSecret }
 
 // Result of running one broadcast command on one device (an SSH exec
 // channel, separate from the interactive shell).
