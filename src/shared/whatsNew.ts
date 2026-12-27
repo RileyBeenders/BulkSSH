@@ -10,6 +10,15 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.4.0',
+    changes: [
+      'Profiles change how BulkSSH looks and how you work with it: choose Default, Dev or Deployment with the new button next to Settings.',
+      'Customize a profile: colors, fonts, terminal text size, where the device list and broadcast bar sit, and more.',
+      'Import and export profiles to share them. They never hold devices or passwords.',
+      'The new button at the top left hides the device list.'
+    ]
+  },
+  {
     version: '2.3.0',
     changes: [
       'A new look, with rounded tiles and one blue accent. It is light or dark, following Windows.',

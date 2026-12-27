@@ -4,7 +4,7 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), and **2.3.0** the new look (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), **2.3.0** the new look, and **2.4.0** UI profiles (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
 
 ## Versioning
 
@@ -43,14 +43,14 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `sessionManager.ts`: one session per device (keyed by deviceId), credentials (explicit, saved, or none), host-key checks, auto-reconnect, `writeMany` (mirroring), `exec` (broadcast; never throws, returns `{ ok: false }` instead) and `snapshot` (live sessions, for a reloaded window)
   - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the GitHub and electron-updater wiring), `releases.ts` (reads GitHub's release list), `whatsNew.ts` (which release notes to show on this start)
   - `transport/`: `Transport` interface + `SshTransport`, with `sshLogin.ts` choosing what to send at each login step; new protocols go here. `exec` is optional on the interface (serial won't have it)
-  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
+  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `profileStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
 - `src/preload/`: the only renderer bridge, exposed as `window.bulkssh`; types in `index.d.ts`
 - `src/renderer/src/`: React UI
   - `App.tsx`: state for devices, open tiles, paging, the active tile, focus view, the password-prompt queue, the checked ("send to") set, mirror mode and the current broadcast; installs the mirror input handler; all app shortcuts go through `handleShortcut`
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
   - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `Modal`, `TerminalView`
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
-- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`)
+- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
 - `scripts/dev-ssh-server.mjs`: the `npm run dev:ssh` server
 
@@ -104,6 +104,14 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - Light and dark follow Windows through `prefers-color-scheme`.
 - Terminals look like the PC's Command Prompt: `src/main/consoleTheme.ts` reads Windows Terminal's `settings.json` (or the classic console's registry key when that is the default terminal), and the pure parsing is in `src/shared/terminalTheme.ts`. It only reads. `terminalSchemes.ts` holds Windows Terminal's built-in schemes, copied from its `defaults.json`.
 - Don't use the class name `terminal` for our own elements: xterm puts it on its root element.
+
+## UI profiles
+
+- A profile (`src/shared/profile.ts`) covers looks, layout and interaction only. It must never change what the app does (timeouts, reconnecting, updates) and never hold devices or secrets; `normalizeProfile` copies known fields only, so nothing else can slip into an exported file.
+- `ProfileStore` (`profiles.json`) keeps the user's own profiles and the active id. **Default**, **Dev** and **Deployment** are in code and can't be changed; saving one creates a new profile. Default is the app's normal look: when `styles.css` seeds change, change it too.
+- `profileStyle.ts` applies a profile as CSS variables plus `data-density` / `data-bar` / `data-list`, and passes terminal options to `terminals.ts`. Light, dark or follow Windows is `nativeTheme.themeSource`, set in the main process.
+- The broadcast bar stays visible while mirroring is on, even in a profile that hides it.
+- New fields need a default in `normalizeProfile`. Raise `PROFILE_VERSION` only when older apps would misread a file. v3.0 may add devices or tabs to open.
 
 ## Signing in
 

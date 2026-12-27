@@ -138,7 +138,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | 2.1.X | Sign-in with passphrase and password | 2.1.0 |
 | 2.2.X | "Trusted" on Windows | Skipped for now |
 | 2.3.X | Reskin | 2.3.0 beta |
-| 2.4.X | Custom UI profiles | Planned |
+| 2.4.X | Custom UI profiles | 2.4.0 beta |
 | 2.5.X | Pages (tabs) in the device menu | Planned |
 | 2.6.X | Scan for devices | Planned |
 
@@ -169,6 +169,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 - A profile holds everything about the UI and how the user interacts with it: colors and fonts, terminal look, layout. It must not change what the program does (timeouts, reconnecting, updates), and never contains devices or secrets.
 - Built in: **Default** (the layout as it is now), **Dev** and **Deployment**. **Import profiles** and **Export profiles**.
 - The file is versioned: in v3.0 a profile is meant to be for a task and may also open certain devices or tabs.
+- Built 2026-12-27, with an editor that previews changes in the app. Built-in profiles can't be changed; customizing one saves a new profile.
 
 ### 2.5: Tabs in the device menu
 

@@ -138,11 +138,11 @@ export function themeFromConsole(values: RegistryValues): TerminalTheme {
 }
 
 // A font list for CSS, with fallbacks in case the font isn't installed.
-export function fontStack(names: string): string {
+export function fontStack(names: string, fallback = FALLBACK_FONTS): string {
   const fonts = names
     .split(',')
     .map((n) => n.replace(/["'\\;{}<>]/g, '').trim())
     .filter(Boolean)
     .map((n) => `"${n}"`)
-  return [...fonts, FALLBACK_FONTS].join(', ')
+  return [...fonts, fallback].join(', ')
 }

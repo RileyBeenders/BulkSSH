@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { MAX_COMMAND_LENGTH } from '@shared/session'
 
 interface Props {
+  // Shown even if the profile hides the bar.
+  forced: boolean
   mirrorOn: boolean
   onToggleMirror: () => void
   // Name of the tile you are typing in, if any.
@@ -49,7 +51,7 @@ export function BroadcastBar(props: Props): React.JSX.Element {
   }
 
   return (
-    <div className="broadcast-bar">
+    <div className={`broadcast-bar${props.forced ? ' forced' : ''}`}>
       <button
         type="button"
         className={`mirror-toggle${mirrorOn ? ' on' : ''}`}

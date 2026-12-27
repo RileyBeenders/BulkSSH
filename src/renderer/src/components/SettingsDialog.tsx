@@ -8,13 +8,16 @@ interface Props {
   settings: Settings
   version: string
   liveCount: number
+  // Devices per page set by the UI profile, if it has its own.
+  profilePageSize: number | null
   onSaved: (settings: Settings) => void
   // Settings that apply at once, without closing the dialog.
   onChanged: (settings: Settings) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ settings, version, liveCount, onSaved, onChanged, onClose }: Props): React.JSX.Element {
+export function SettingsDialog(props: Props): React.JSX.Element {
+  const { settings, version, liveCount, profilePageSize, onSaved, onChanged, onClose } = props
   const [pageSize, setPageSize] = useState(String(settings.pageSize))
   const [timeout, setTimeoutSec] = useState(String(settings.broadcastTimeoutSec))
   const [autoReconnect, setAutoReconnect] = useState(settings.autoReconnect)
@@ -54,7 +57,11 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onChange
           Devices per page (1–{MAX_PAGE_SIZE})
           <input value={pageSize} onChange={(e) => setPageSize(e.target.value)} inputMode="numeric" autoFocus />
         </label>
-        <p className="muted">When more devices are open than fit on one page, use the pager or Ctrl+PageUp / Ctrl+PageDown.</p>
+        <p className="muted">
+          {profilePageSize === null
+            ? 'When more devices are open than fit on one page, use the pager or Ctrl+PageUp / Ctrl+PageDown.'
+            : `The profile in use sets its own number: ${profilePageSize}.`}
+        </p>
         <label>
           Broadcast timeout per device, seconds (1–{MAX_BROADCAST_TIMEOUT_SEC})
           <input value={timeout} onChange={(e) => setTimeoutSec(e.target.value)} inputMode="numeric" />
