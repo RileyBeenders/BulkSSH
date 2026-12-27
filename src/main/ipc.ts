@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { DeviceAuth, DeviceInput, LoginSecrets } from '@shared/device'
 import { MAX_COMMAND_LENGTH, type ConnectRequest } from '@shared/session'
+import type { TerminalTheme } from '@shared/terminalTheme'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
@@ -18,13 +19,15 @@ export interface IpcDeps {
   settings: SettingsStore
   credentials: CredentialStore
   updater: Updater
+  terminalTheme: () => Promise<TerminalTheme>
   // Notes to show once after an update; empty on every other start.
   whatsNew: ReleaseNotes[]
 }
 
 const MAX_EXPORT_CHARS = 50 * 1024 * 1024
 
-export function registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew }: IpcDeps): void {
+export function registerIpc(deps: IpcDeps): void {
+  const { win, devices, sessions, settings, credentials, updater, whatsNew } = deps
   const fromWindow = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => e.sender === win.webContents
 
   const handle = <A extends unknown[], R>(channel: string, fn: (...args: A) => R): void => {
@@ -50,6 +53,8 @@ export function registerIpc({ win, devices, sessions, settings, credentials, upd
   handle('update:later', () => updater.later())
   handle('update:skip', () => updater.skip())
   handle('update:install', (version: unknown) => updater.install(requireString(version, 'version')))
+
+  handle('theme:terminal', () => deps.terminalTheme())
 
   handle('settings:get', () => settings.get())
   handle('settings:save', (input: unknown) => {

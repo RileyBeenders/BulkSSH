@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, safeStorage, session as electronSession, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, safeStorage, session as electronSession, shell } from 'electron'
 import { AppStateStore } from './appState'
+import { readConsoleTheme } from './consoleTheme'
 import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
@@ -26,7 +27,8 @@ function createWindow(): BrowserWindow {
     minWidth: 800,
     minHeight: 500,
     title: 'BulkSSH',
-    backgroundColor: '#16181d',
+    // The page's background, so a slow first paint doesn't flash.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1115' : '#f4f5f8',
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -168,7 +170,9 @@ app.whenReady().then(() => {
     openDownloadPage: (version) => void shell.openExternal(`${RELEASES_PAGE}/tag/${tagOfVersion(version)}`),
     onState: (state) => send('update:changed', state)
   })
-  registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew })
+  const terminalTheme = () => readConsoleTheme(nativeTheme.shouldUseDarkColors)
+  nativeTheme.on('updated', () => void terminalTheme().then((theme) => send('theme:terminalChanged', theme)))
+  registerIpc({ win, devices, sessions, settings, credentials, updater, terminalTheme, whatsNew })
   if (settings.get().askUpdatesOnStart) void updater.check(true)
 })
 

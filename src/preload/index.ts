@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Device, DeviceInput } from '@shared/device'
+import type { TerminalTheme } from '@shared/terminalTheme'
 import type { Settings } from '@shared/settings'
 import type { UpdateState } from '@shared/update'
 import type { ReleaseNotes } from '@shared/whatsNew'
@@ -38,6 +39,13 @@ const api = {
     // A version from the last check, newer or older than this one.
     install: (version: string): Promise<void> => ipcRenderer.invoke('update:install', version),
     onChange: (listener: (state: UpdateState) => void) => subscribe('update:changed', listener)
+  },
+
+  // The look of this PC's Command Prompt, for the terminals. Sent again when
+  // Windows switches between light and dark.
+  terminalTheme: {
+    get: (): Promise<TerminalTheme> => ipcRenderer.invoke('theme:terminal'),
+    onChange: (listener: (theme: TerminalTheme) => void) => subscribe('theme:terminalChanged', listener)
   },
 
   settings: {

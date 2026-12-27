@@ -23,6 +23,7 @@ import { ConfirmDanger, type DangerConfirmation } from './components/ConfirmDang
 import { ConfirmDelete } from './components/ConfirmDelete'
 import { DeviceForm, type DeviceFormResult } from './components/DeviceForm'
 import { DeviceList } from './components/DeviceList'
+import { Icon } from './components/Icon'
 import { Pager } from './components/Pager'
 import { SecretPrompt } from './components/SecretPrompt'
 import { SettingsDialog } from './components/SettingsDialog'
@@ -34,6 +35,7 @@ import {
   disposeTerminal,
   focusTerminal,
   getTerminal,
+  applyTerminalTheme,
   hasTerminal,
   isAppShortcut,
   setInputHandler
@@ -121,6 +123,12 @@ export function App(): React.JSX.Element {
     const unsubscribe = bridge.update.onChange(setUpdate)
     void bridge.update.state().then(setUpdate)
     return unsubscribe
+  }, [])
+
+  useEffect(() => {
+    if (!bridge) return
+    void bridge.terminalTheme.get().then(applyTerminalTheme)
+    return bridge.terminalTheme.onChange(applyTerminalTheme)
   }, [])
 
   // Grid paging. Open tiles are ordered by device number, not by open order.
@@ -540,7 +548,7 @@ export function App(): React.JSX.Element {
             <div className="devices-header">
               <h2>Devices</h2>
               <button className="primary" onClick={() => setEditing({ device: null })} disabled={!bridge}>
-                + Add
+                <Icon name="plus" /> Add
               </button>
             </div>
             <div className="bulk-actions">
@@ -609,7 +617,7 @@ export function App(): React.JSX.Element {
                 Edit list
               </button>
               <button onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">
-                ⚙
+                <Icon name="settings" />
               </button>
             </>
           )}
@@ -621,7 +629,7 @@ export function App(): React.JSX.Element {
           <>
             <div className="toolbar">
               <button onClick={exitFocus} title="Back to the grid (Ctrl+Shift+F)">
-                ← Grid
+                <Icon name="left" /> Grid
               </button>
               <span className="muted">
                 Focus: {openDevices.findIndex((d) => d.id === focusDevice.id) + 1} of {openDevices.length} open
