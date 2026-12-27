@@ -134,12 +134,13 @@ Version 2 is built one feature at a time, and updates reach users through the in
 
 | Version | Feature | Status |
 | --- | --- | --- |
-| 2.0.X | Updater | 2.0.0 |
+| 2.0.X | Updater | 2.0.1 |
 
 ### 2.0: Updater
 
 - Built 2026-12-26: a **Check for updates** button in Settings; when a newer GitHub release exists, **Update Now** downloads it, closes the app, runs the installer silently and reopens. The first start of a new version shows a small "What's new" box, once. 1.0.0 has no updater, so moving to 2.0.0 is one last manual install.
 - Built 2026-12-26: **Opt into betas**, and a version list under Updates: **Stay up to date** or go back to an earlier version (2.0.0 or later).
+- 2.0.1, built 2026-12-26: BulkSSH checks at every start and asks **Update Now**, **Later** or **Skip this release**; a setting turns the question off. The installer and portable exe have no version in their names, so one download link always gives the newest version.
 
 ## Future roadmap (after v1)
 

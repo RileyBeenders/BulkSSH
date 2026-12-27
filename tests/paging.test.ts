@@ -60,7 +60,7 @@ describe('gridShape', () => {
 
 describe('settings', () => {
   it('validates the page size range', () => {
-    const ok = { pageSize: 6, broadcastTimeoutSec: 30, autoReconnect: true, betaUpdates: false }
+    const ok = { pageSize: 6, broadcastTimeoutSec: 30, autoReconnect: true, betaUpdates: false, askUpdatesOnStart: true }
     expect(validateSettings(ok)).toEqual([])
     expect(validateSettings({ ...ok, pageSize: 0 })).toHaveLength(1)
     expect(validateSettings({ ...ok, pageSize: 37 })).toHaveLength(1)
@@ -69,6 +69,7 @@ describe('settings', () => {
     expect(validateSettings({ ...ok, broadcastTimeoutSec: 3601 })).toHaveLength(1)
     expect(validateSettings({ ...ok, autoReconnect: 'yes' })).toHaveLength(1)
     expect(validateSettings({ ...ok, betaUpdates: 1 })).toHaveLength(1)
+    expect(validateSettings({ ...ok, askUpdatesOnStart: null })).toHaveLength(1)
     expect(validateSettings(null)).toEqual(['Settings must be an object'])
   })
 
@@ -79,13 +80,13 @@ describe('settings', () => {
       pageSize: 9,
       broadcastTimeoutSec: 30,
       autoReconnect: true,
-      betaUpdates: false
+      betaUpdates: false, askUpdatesOnStart: true
     })
-    expect(normalizeSettings({ pageSize: 9, broadcastTimeoutSec: 5, autoReconnect: false, betaUpdates: true })).toEqual({
+    expect(normalizeSettings({ pageSize: 9, broadcastTimeoutSec: 5, autoReconnect: false, betaUpdates: true, askUpdatesOnStart: true })).toEqual({
       pageSize: 9,
       broadcastTimeoutSec: 5,
       autoReconnect: false,
-      betaUpdates: true
+      betaUpdates: true, askUpdatesOnStart: true
     })
   })
 })

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, safeStorage, session as electronSession, shell } from 'electron'
+import { AppStateStore } from './appState'
 import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
@@ -109,11 +110,11 @@ async function confirmHostKey(
 
 // Notes for the "What's new" box: only on the first start after an update.
 // Skipped when running from source, which shares the installed app's data.
-function whatsNewOnStart(userData: string): ReleaseNotes[] {
+function whatsNewOnStart(userData: string, appState: AppStateStore): ReleaseNotes[] {
   if (!app.isPackaged) return []
   const existingUser = ['devices.json', 'settings.json', 'known_hosts.json'].some((f) => existsSync(join(userData, f)))
   try {
-    return takeWhatsNew(join(userData, 'app-state.json'), app.getVersion(), existingUser)
+    return takeWhatsNew(appState, app.getVersion(), existingUser)
   } catch (err) {
     console.error('Could not record the app version:', err)
     return []
@@ -132,7 +133,8 @@ app.whenReady().then(() => {
 
   const win = createWindow()
   const userData = app.getPath('userData')
-  const whatsNew = whatsNewOnStart(userData)
+  const appState = new AppStateStore(join(userData, 'app-state.json'))
+  const whatsNew = whatsNewOnStart(userData, appState)
   const devices = new DeviceStore(join(userData, 'devices.json'))
   const settings = new SettingsStore(join(userData, 'settings.json'))
   // OS-encrypted (DPAPI on Windows); only ciphertext reaches the disk.
@@ -158,6 +160,8 @@ app.whenReady().then(() => {
     engine: createUpdateEngine(),
     currentVersion: app.getVersion(),
     betas: () => settings.get().betaUpdates,
+    skipped: () => appState.get().skippedVersion,
+    setSkipped: (skippedVersion) => appState.update({ skippedVersion }),
     packaged: app.isPackaged,
     // Set by electron-builder's portable launcher.
     portable: process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined,
@@ -165,6 +169,7 @@ app.whenReady().then(() => {
     onState: (state) => send('update:changed', state)
   })
   registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew })
+  if (settings.get().askUpdatesOnStart) void updater.check(true)
 })
 
 app.on('before-quit', () => sessions?.closeAll())

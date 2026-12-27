@@ -26,7 +26,8 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onChange
       pageSize: Number(pageSize),
       broadcastTimeoutSec: Number(timeout),
       autoReconnect,
-      betaUpdates: settings.betaUpdates
+      betaUpdates: settings.betaUpdates,
+      askUpdatesOnStart: settings.askUpdatesOnStart
     }
     const problems = validateSettings(next)
     if (problems.length > 0) return setErrors(problems)
@@ -37,8 +38,8 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onChange
     }
   }
 
-  const changeBetas = async (betaUpdates: boolean): Promise<void> => {
-    const next = { ...settings, betaUpdates }
+  const changeUpdates = async (change: Partial<Settings>): Promise<void> => {
+    const next = { ...settings, ...change }
     try {
       onChanged(bridge ? await bridge.settings.save(next) : next)
     } catch (err) {
@@ -64,8 +65,8 @@ export function SettingsDialog({ settings, version, liveCount, onSaved, onChange
         </label>
         <UpdateSection
           version={version}
-          betas={settings.betaUpdates}
-          onBetasChange={(on) => void changeBetas(on)}
+          settings={settings}
+          onChange={(change) => void changeUpdates(change)}
           liveCount={liveCount}
         />
         {errors.length > 0 && (

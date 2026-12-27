@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
+import type { Settings } from '@shared/settings'
 import type { UpdateState } from '@shared/update'
 import { compareVersions, displayVersion, isBeta } from '@shared/version'
 import { bridge } from '../bridge'
 
 interface Props {
   version: string
-  betas: boolean
+  settings: Settings
   // Saved straight away, not with the dialog's Save button: installing closes
   // the app before Save could be pressed.
-  onBetasChange: (on: boolean) => void
+  onChange: (change: Partial<Settings>) => void
   // Devices that would be disconnected by restarting.
   liveCount: number
 }
@@ -18,7 +19,8 @@ const LATEST = 'latest'
 // "Check for updates" in Settings, then a version to move to: the newest
 // ("Stay up to date") or an earlier one. The state lives in the main process,
 // so closing Settings doesn't lose it.
-export function UpdateSection({ version, betas, onBetasChange, liveCount }: Props): React.JSX.Element {
+export function UpdateSection({ version, settings, onChange, liveCount }: Props): React.JSX.Element {
+  const betas = settings.betaUpdates
   const [state, setState] = useState<UpdateState>({ phase: 'idle' })
   const [choice, setChoice] = useState(LATEST)
 
@@ -40,7 +42,20 @@ export function UpdateSection({ version, betas, onBetasChange, liveCount }: Prop
     <fieldset className="updates">
       <legend>Updates</legend>
       <label className="inline">
-        <input type="checkbox" checked={betas} disabled={busy} onChange={(e) => onBetasChange(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={settings.askUpdatesOnStart}
+          onChange={(e) => onChange({ askUpdatesOnStart: e.target.checked })}
+        />
+        Ask about updates when BulkSSH starts
+      </label>
+      <label className="inline">
+        <input
+          type="checkbox"
+          checked={betas}
+          disabled={busy}
+          onChange={(e) => onChange({ betaUpdates: e.target.checked })}
+        />
         Opt into betas (early versions that may have problems)
       </label>
       <div className="update-row">

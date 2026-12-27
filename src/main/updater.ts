@@ -19,6 +19,9 @@ export interface UpdaterDeps {
   currentVersion: string
   // The "Opt into betas" setting.
   betas: () => boolean
+  // The newest version the user doesn't want to be asked about at start.
+  skipped: () => string | null
+  setSkipped: (version: string) => void
   // False when running from source: there is no installed app to update.
   packaged: boolean
   // The portable exe has no installer, so it can only point to the download.
@@ -41,9 +44,12 @@ export class Updater {
     return this.state
   }
 
-  async check(): Promise<void> {
+  // `atStart`: the automatic check when the app opens. It may ask about what it
+  // finds, and stays silent when it can't check (offline, for example).
+  async check(atStart = false): Promise<void> {
     if (this.busy()) return
     if (!this.deps.packaged) {
+      if (atStart) return
       return this.set({ phase: 'error', message: 'Updates only work in the installed app, not when running from source.' })
     }
     this.set({ phase: 'checking' })
@@ -51,13 +57,20 @@ export class Updater {
       const all = await this.deps.engine.listVersions()
       const versions = this.deps.betas() ? all : all.filter((v) => !isBeta(v))
       const newest = versions[0]
+      const latest = newest && compareVersions(newest, this.deps.currentVersion) > 0 ? newest : null
+      const skipped = this.deps.skipped()
       this.set({
         phase: 'ready',
-        latest: newest && compareVersions(newest, this.deps.currentVersion) > 0 ? newest : null,
+        latest,
         versions,
-        manual: this.deps.portable
+        manual: this.deps.portable,
+        ask: atStart && latest !== null && (skipped === null || compareVersions(latest, skipped) > 0)
       })
     } catch (err) {
+      if (atStart) {
+        console.error('Update check at start failed:', err)
+        return this.set({ phase: 'idle' })
+      }
       const status = (err as { status?: unknown } | null)?.status
       this.fail(
         status === 403 || status === 429
@@ -66,6 +79,19 @@ export class Updater {
         err
       )
     }
+  }
+
+  // "Later": stop asking until the next start.
+  later(): void {
+    if (this.state.phase === 'ready' && this.state.ask) this.set({ ...this.state, ask: false })
+  }
+
+  // "Skip this release": don't ask about it again; a newer one still asks.
+  // It stays available in Settings.
+  skip(): void {
+    if (this.state.phase !== 'ready' || !this.state.latest) return
+    this.deps.setSkipped(this.state.latest)
+    this.later()
   }
 
   // Forgets the last check, e.g. because "Opt into betas" changed what it
@@ -79,7 +105,15 @@ export class Updater {
   async install(version: string): Promise<void> {
     if (this.state.phase !== 'ready') return
     if (!this.state.versions.includes(version) || version === this.deps.currentVersion) return
-    if (this.state.manual) return this.deps.openDownloadPage(version)
+    // Going back is deliberate, so don't ask to undo it at the next start.
+    const current = this.deps.currentVersion
+    const newest = this.state.versions[0]
+    const skip =
+      compareVersions(version, current) < 0 ? (compareVersions(newest, current) > 0 ? newest : current) : null
+    if (this.state.manual) {
+      this.later()
+      return this.deps.openDownloadPage(version)
+    }
     this.set({ phase: 'downloading', version, percent: 0 })
     try {
       await this.deps.engine.download(version, (percent) => {
@@ -97,6 +131,7 @@ export class Updater {
         err
       )
     }
+    if (skip) this.deps.setSkipped(skip)
     this.set({ phase: 'installing', version })
     this.deps.engine.installAndRestart()
   }

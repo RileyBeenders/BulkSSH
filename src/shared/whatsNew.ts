@@ -10,6 +10,14 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.0.1',
+    changes: [
+      'BulkSSH looks for a newer version each time it starts and asks before installing it. You can skip a release.',
+      'To turn the question off, open Settings and untick Ask about updates when BulkSSH starts.',
+      'The download is now simply BulkSSH-Setup.exe, whatever the version.'
+    ]
+  },
+  {
     version: '2.0.0',
     changes: [
       'Update from inside the app: open Settings (⚙), choose Check for updates, then Update Now.',

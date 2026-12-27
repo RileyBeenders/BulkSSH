@@ -5,6 +5,7 @@ import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
+import type { UpdateState } from '@shared/update'
 import { displayVersion } from '@shared/version'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import { bridge } from './bridge'
@@ -19,6 +20,7 @@ import { Pager } from './components/Pager'
 import { SecretPrompt } from './components/SecretPrompt'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Tile } from './components/Tile'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { WhatsNew } from './components/WhatsNew'
 import {
   bufferText,
@@ -57,6 +59,10 @@ export function App(): React.JSX.Element {
   const [showSettings, setShowSettings] = useState(false)
   // Non-empty only on the first start after an update.
   const [whatsNew, setWhatsNew] = useState<ReleaseNotes[]>([])
+  // The question at start about a newer version. `updating` keeps the box open
+  // for progress and errors once Update Now was pressed in it.
+  const [update, setUpdate] = useState<UpdateState>({ phase: 'idle' })
+  const [updating, setUpdating] = useState(false)
   const [prompts, setPrompts] = useState<PromptEntry[]>([])
   // "Edit list" mode: pick several devices to delete at once.
   const [selecting, setSelecting] = useState(false)
@@ -101,6 +107,13 @@ export function App(): React.JSX.Element {
     })
   }, [])
 
+  useEffect(() => {
+    if (!bridge) return
+    const unsubscribe = bridge.update.onChange(setUpdate)
+    void bridge.update.state().then(setUpdate)
+    return unsubscribe
+  }, [])
+
   // Grid paging. Open tiles are ordered by device number, not by open order.
   const { pageSize } = settings
   const openSet = new Set(openIds)
@@ -116,13 +129,16 @@ export function App(): React.JSX.Element {
     return s === 'connecting' || s === 'connected' || s === 'reconnecting'
   }
   const isConnected = (id: string): boolean => statusOf(id) === 'connected'
-  const modalOpen =
+  const otherModalOpen =
     editing !== null ||
     showSettings ||
     prompts.length > 0 ||
     confirmation !== null ||
     confirmDelete ||
     whatsNew.length > 0
+  // Waits for any other box to close instead of covering it.
+  const showUpdatePrompt = !otherModalOpen && (updating || (update.phase === 'ready' && update.ask))
+  const modalOpen = otherModalOpen || showUpdatePrompt
 
   useEffect(() => {
     if (!revealId) return
@@ -675,6 +691,18 @@ export function App(): React.JSX.Element {
             setShowSettings(false)
             if (activeId && openSet.has(activeId)) setRevealId(activeId)
           }}
+        />
+      )}
+      {showUpdatePrompt && (
+        <UpdatePrompt
+          state={update}
+          liveCount={liveCount}
+          onUpdate={(v) => {
+            // The portable version only opens a web page: nothing to follow.
+            if (update.phase === 'ready' && !update.manual) setUpdating(true)
+            void bridge?.update.install(v)
+          }}
+          onClose={() => setUpdating(false)}
         />
       )}
       {whatsNew.length > 0 && (

@@ -15,10 +15,13 @@ function setup(engine: Partial<UpdateEngine> = {}, deps: Partial<UpdaterDeps> = 
     ...engine
   }
   const openDownloadPage = vi.fn()
+  let skipped: string | null = null
   const updater = new Updater({
     engine: full,
     currentVersion: '2.0.0',
     betas: () => false,
+    skipped: () => skipped,
+    setSkipped: (v) => (skipped = v),
     packaged: true,
     portable: false,
     openDownloadPage,
@@ -26,7 +29,7 @@ function setup(engine: Partial<UpdateEngine> = {}, deps: Partial<UpdaterDeps> = 
     ...deps
   })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  return { updater, states, engine: full, openDownloadPage, emitError: (e: Error) => emitError(e) }
+  return { updater, states, engine: full, openDownloadPage, skipped: () => skipped, emitError: (e: Error) => emitError(e) }
 }
 
 describe('Updater', () => {
@@ -35,7 +38,7 @@ describe('Updater', () => {
       download: vi.fn(async (_v, onPercent) => [0.2, 40.1, 40.9, 100].forEach(onPercent))
     })
     await updater.check()
-    expect(updater.getState()).toEqual({ phase: 'ready', latest: '2.1.0', versions: ['2.1.0', '2.0.0'], manual: false })
+    expect(updater.getState()).toEqual({ phase: 'ready', latest: '2.1.0', versions: ['2.1.0', '2.0.0'], manual: false, ask: false })
     expect(engine.download).not.toHaveBeenCalled()
 
     await updater.install('2.1.0')
@@ -134,6 +137,56 @@ describe('Updater', () => {
     await updater.check()
     expect(updater.getState().phase).toBe('error')
     expect(engine.listVersions).not.toHaveBeenCalled()
+  })
+
+  it('asks at start until answered with Later, and again at the next start', async () => {
+    const { updater, skipped } = setup()
+    await updater.check(true)
+    expect(updater.getState()).toMatchObject({ latest: '2.1.0', ask: true })
+    updater.later()
+    expect(updater.getState()).toMatchObject({ latest: '2.1.0', ask: false })
+    expect(skipped()).toBeNull()
+    await updater.check(true)
+    expect(updater.getState()).toMatchObject({ ask: true })
+  })
+
+  it('does not ask about a skipped release again, but does about a newer one', async () => {
+    let versions = ['2.1.0', '2.0.0']
+    const { updater } = setup({ listVersions: async () => versions })
+    await updater.check(true)
+    updater.skip()
+    expect(updater.getState()).toMatchObject({ latest: '2.1.0', ask: false })
+    await updater.check(true)
+    expect(updater.getState()).toMatchObject({ latest: '2.1.0', ask: false })
+    versions = ['2.1.1', ...versions]
+    await updater.check(true)
+    expect(updater.getState()).toMatchObject({ latest: '2.1.1', ask: true })
+  })
+
+  it('does not ask to undo going back to an older version', async () => {
+    const { updater, skipped } = setup({}, { currentVersion: '2.1.0' })
+    await updater.check()
+    await updater.install('2.0.0')
+    expect(skipped()).toBe('2.1.0')
+  })
+
+  it('remembers nothing when going back fails', async () => {
+    const { updater, skipped } = setup({ download: () => Promise.reject(new Error('offline')) }, { currentVersion: '2.1.0' })
+    await updater.check()
+    await updater.install('2.0.0')
+    expect(skipped()).toBeNull()
+  })
+
+  it('stays silent when the check at start fails or there is nothing newer', async () => {
+    const offline = setup({ listVersions: () => Promise.reject(new Error('offline')) })
+    await offline.updater.check(true)
+    expect(offline.updater.getState()).toEqual({ phase: 'idle' })
+    const current = setup({}, { currentVersion: '2.1.0' })
+    await current.updater.check(true)
+    expect(current.updater.getState()).toMatchObject({ latest: null, ask: false })
+    const source = setup({}, { packaged: false })
+    await source.updater.check(true)
+    expect(source.states).toEqual([])
   })
 
   it('reports an installer that will not start', async () => {
