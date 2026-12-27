@@ -135,8 +135,8 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | Version | Feature | Status |
 | --- | --- | --- |
 | 2.0.X | Updater | 2.0.1 |
-| 2.1.X | Sign-in with passphrase and password | 2.1.0 built, not released |
-| 2.2.X | "Trusted" on Windows | Planned |
+| 2.1.X | Sign-in with passphrase and password | 2.1.0 |
+| 2.2.X | "Trusted" on Windows | Skipped for now |
 | 2.3.X | Reskin | Planned |
 | 2.4.X | Custom UI profiles | Planned |
 | 2.5.X | Pages (tabs) in the device menu | Planned |
@@ -150,27 +150,35 @@ Version 2 is built one feature at a time, and updates reach users through the in
 
 ### 2.1: Sign-in with passphrase and password
 
-- Built 2026-12-26: a device can need any mix of key file (with its own passphrase), password and passphrase. Each can be ticked in the device form or the sign-in box; if it isn't, BulkSSH notices what the server asks for, asks for it, and remembers that on the device. Still to confirm on the real secure servers.
+- Built 2026-12-26: a device can need any mix of key file (with its own passphrase), password and passphrase. Each can be ticked in the device form or the sign-in box; if it isn't, BulkSSH notices what the server asks for, asks for it, and remembers that on the device. Released 2026-12-26 as a beta, then as stable once it worked on the real servers.
 
 ### 2.2: "Trusted" on Windows
 
-- No "Unblock" checkbox on work devices and no SmartScreen "More info → Run anyway" on personal ones, for both the installer and the program.
+- Skipped for now (decided 2026-12-27); 2.3 onward are built first.
+- Goal: no "Unblock" checkbox on work devices and no SmartScreen "More info → Run anyway" on personal ones, for both the installer and the program.
+- Options found: the Microsoft Store (free developer account; Microsoft signs MSIX packages, so no warnings, but updates come through the Store), or Azure Artifact Signing (about $9.99/month, individuals in the USA and Canada; keeps the in-app updater, but the warning only fades as reputation builds). EV certificates no longer skip the warning. Both need the owner's ID check.
 
 ### 2.3: Reskin
 
-- Match the design language of the owner's recent projects. Reference repos to be linked when this starts.
+- Follow the "Glass Tile" design of rileybeenders.com (its `DESIGN.md`): rounded tiles, floating glass bar, one cobalt accent, Instrument Sans with monospace labels.
+- Light and dark follow Windows. Terminals follow the PC's own Command Prompt theme (colors and font), in both modes.
 
 ### 2.4: Custom UI profiles
 
-- Profiles change the look and layout of the program, so skins and layouts can be made for certain tasks (dev, deployment, …). **Import profiles** and **Export profiles**. Groundwork for an idea in v3.0.
+- A profile holds everything about the UI and how the user interacts with it: colors and fonts, terminal look, layout. It must not change what the program does (timeouts, reconnecting, updates), and never contains devices or secrets.
+- Built in: **Default** (the layout as it is now), **Dev** and **Deployment**. **Import profiles** and **Export profiles**.
+- The file is versioned: in v3.0 a profile is meant to be for a task and may also open certain devices or tabs.
 
-### 2.5: Pages (tabs) in the device menu
+### 2.5: Tabs in the device menu
 
-- Named tabs that hold saved devices. Right-click a device → **Move** → a submenu with the open tabs and **New tab**, which asks for a name.
+- Tabs work like separate browser windows: each has its own devices, connect/disconnect buttons, terminals, pages, send-to ticks and mirroring, and they don't affect each other. Example: "R&D", "Servers", "Misc".
+- Right-click a device → **Move to** → the tabs, and **New tab…**, which asks for a name.
 
 ### 2.6: Scan for devices
 
-- Enter a range of IP addresses plus a username and a password (or a list of passwords); BulkSSH scans the range and connects to the devices it finds. Open question: the note on what the password list is for was cut off.
+- Enter a range of IP addresses, a username and one or more passwords; different devices may use different passwords, so each is tried until one works, at most 5 per device.
+- First find devices without signing in, then approve all new host keys in one list, then sign in. A password is only sent to an approved device.
+- Found devices are connected but not saved. A green **SAVE** button at the top right of the tile names the device and picks its tab.
 
 ## Future roadmap (after v1)
 
