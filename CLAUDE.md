@@ -4,7 +4,7 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), **2.3.0** the new look, and **2.4.0** UI profiles (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), **2.3.0** the new look, **2.4.0** UI profiles, and **2.5.0** device tabs (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
 
 ## Versioning
 
@@ -43,14 +43,14 @@ The Electron binary downloads itself on first run if missing (`node node_modules
   - `sessionManager.ts`: one session per device (keyed by deviceId), credentials (explicit, saved, or none), host-key checks, auto-reconnect, `writeMany` (mirroring), `exec` (broadcast; never throws, returns `{ ok: false }` instead) and `snapshot` (live sessions, for a reloaded window)
   - `updater.ts` (update logic, no Electron imports so it is testable), `updateEngine.ts` (the GitHub and electron-updater wiring), `releases.ts` (reads GitHub's release list), `whatsNew.ts` (which release notes to show on this start)
   - `transport/`: `Transport` interface + `SshTransport`, with `sshLogin.ts` choosing what to send at each login step; new protocols go here. `exec` is optional on the interface (serial won't have it)
-  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `profileStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
+  - `deviceStore.ts`, `knownHosts.ts`, `settingsStore.ts`, `credentialStore.ts`, `profileStore.ts`, `tabStore.ts`, `jsonFile.ts`: JSON persistence in Electron's `userData` folder (`devices.json`, `known_hosts.json`, `settings.json`, `credentials.json`; `appState.ts` writes `app-state.json`)
 - `src/preload/`: the only renderer bridge, exposed as `window.bulkssh`; types in `index.d.ts`
 - `src/renderer/src/`: React UI
   - `App.tsx`: state for devices, open tiles, paging, the active tile, focus view, the password-prompt queue, the checked ("send to") set, mirror mode and the current broadcast; installs the mirror input handler; all app shortcuts go through `handleShortcut`
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
   - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `Modal`, `TerminalView`
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
-- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`)
+- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`, `tabs.ts`, `names.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
 - `scripts/dev-ssh-server.mjs`: the `npm run dev:ssh` server
 
@@ -77,7 +77,7 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 ## Focus view and keys
 
 - Focus view shows one open device full size using the *same* xterm instance (its DOM node moves), so the device gets a resize and scrollback is kept. Entering it turns mirroring off; leaving restores the earlier setting unless mirroring was turned on again in focus.
-- Shortcuts, all defined in `src/shared/keys.ts` and unit-tested: Ctrl+PageUp/PageDown (page, or previous/next device in focus view), Ctrl+Shift+M (mirror), Ctrl+Shift+F (focus view). Clipboard: Ctrl+Shift+C / Ctrl+Insert copy, Ctrl+Shift+V / Shift+Insert paste, Ctrl+C copies only when text is selected (otherwise it is ^C), right-click copies or pastes. Plain Ctrl+V is left to the device. Don't claim new keys that full-screen programs (vim, less, top, readline) need.
+- Shortcuts, all defined in `src/shared/keys.ts` and unit-tested: Ctrl+Tab / Ctrl+Shift+Tab (next/previous tab), Ctrl+PageUp/PageDown (page, or previous/next device in focus view), Ctrl+Shift+M (mirror), Ctrl+Shift+F (focus view). Clipboard: Ctrl+Shift+C / Ctrl+Insert copy, Ctrl+Shift+V / Shift+Insert paste, Ctrl+C copies only when text is selected (otherwise it is ^C), right-click copies or pastes. Plain Ctrl+V is left to the device. Don't claim new keys that full-screen programs (vim, less, top, readline) need.
 - Pastes go through `term.paste()`, so they are bracketed-paste aware and mirrored like typing.
 
 ## Safety
@@ -104,6 +104,13 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - Light and dark follow Windows through `prefers-color-scheme`.
 - Terminals look like the PC's Command Prompt: `src/main/consoleTheme.ts` reads Windows Terminal's `settings.json` (or the classic console's registry key when that is the default terminal), and the pure parsing is in `src/shared/terminalTheme.ts`. It only reads. `terminalSchemes.ts` holds Windows Terminal's built-in schemes, copied from its `defaults.json`.
 - Don't use the class name `terminal` for our own elements: xterm puts it on its root element.
+
+## Tabs
+
+- Each tab works like a separate window: its devices, pages, active tile, focus view, send-to ticks, mirroring, broadcast (results, text and history) and Edit list are its own. That state is a `TabView` per tab in `App.tsx` (`tabView.ts`); `setter('page')` and the like change the current tab unless given another. Mirroring and broadcast must never reach a device in another tab (`mirrorTargetsOf`).
+- A device is in exactly one tab. `tabs.json` (`TabStore`) lists the tabs and the devices outside the main one, so `devices.json` is unchanged and older versions still work. The main tab always exists; closing another moves its devices there.
+- Moving keeps the connection and scrollback but clears the send-to tick (`withoutDevices`). Devices are numbered within their tab.
+- Sessions, open tiles (`openIds`), sign-in prompts and settings are shared by all tabs.
 
 ## UI profiles
 

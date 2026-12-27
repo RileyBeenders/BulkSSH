@@ -382,8 +382,9 @@ input[type='radio'] {
 .tab {
   position: relative;
   display: flex;
-  flex: 0 1 180px;
+  flex: 0 1 auto;
   min-width: 52px;
+  max-width: 200px;
   border-radius: var(--pill);
   color: var(--muted);
   transition: background-color 0.15s var(--ease);
@@ -409,7 +410,7 @@ input[type='radio'] {
 
 .tab [role='tab'] {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   justify-content: flex-start;
   gap: 7px;
   min-width: 0;

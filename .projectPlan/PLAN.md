@@ -139,7 +139,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | 2.2.X | "Trusted" on Windows | Skipped for now |
 | 2.3.X | Reskin | 2.3.0 beta |
 | 2.4.X | Custom UI profiles | 2.4.0 beta |
-| 2.5.X | Pages (tabs) in the device menu | Planned |
+| 2.5.X | Pages (tabs) in the device menu | 2.5.0 beta |
 | 2.6.X | Scan for devices | Planned |
 
 ### 2.0: Updater
@@ -175,6 +175,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 
 - Tabs work like separate browser windows: each has its own devices, connect/disconnect buttons, terminals, pages, send-to ticks and mirroring, and they don't affect each other. Example: "R&D", "Servers", "Misc".
 - Right-click a device → **Move to** → the tabs, and **New tab…**, which asks for a name.
+- Built 2026-12-27: a strip of tabs across the top. The first tab always exists, and closing another moves its devices there. A moved device stays connected but loses its send-to tick, so it never joins mirroring in the new tab by surprise.
 
 ### 2.6: Scan for devices
 
