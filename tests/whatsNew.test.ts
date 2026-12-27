@@ -1,0 +1,59 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { version } from '../package.json'
+import { takeWhatsNew } from '../src/main/whatsNew'
+import { compareVersions, notesBetween, RELEASE_NOTES } from '../src/shared/whatsNew'
+
+let dir: string
+let path: string
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'bulkssh-test-'))
+  path = join(dir, 'app-state.json')
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const versions = (notes: { version: string }[]): string[] => notes.map((n) => n.version)
+
+describe('release notes', () => {
+  it('has an entry for the version in package.json', () => {
+    expect(versions(RELEASE_NOTES)).toContain(version)
+  })
+
+  it('compares versions as numbers', () => {
+    expect(compareVersions('2.10.0', '2.9.9')).toBeGreaterThan(0)
+    expect(compareVersions('1.9.9', '2.0.0')).toBeLessThan(0)
+    expect(compareVersions('2.0.0', '2.0.0')).toBe(0)
+  })
+
+  it('includes skipped versions but not older or future ones', () => {
+    const notes = ['3.0.0', '2.1.0', '2.0.0', '1.0.0'].map((v) => ({ version: v, changes: [] }))
+    expect(versions(notesBetween('1.0.0', '2.1.0', notes))).toEqual(['2.1.0', '2.0.0'])
+  })
+})
+
+describe('takeWhatsNew', () => {
+  it('shows the notes on the first start after an update only', () => {
+    writeFileSync(path, JSON.stringify({ lastVersion: '1.0.0' }))
+    expect(versions(takeWhatsNew(path, '2.0.0', true))).toEqual(['2.0.0'])
+    expect(takeWhatsNew(path, '2.0.0', true)).toEqual([])
+  })
+
+  it('treats existing data without a recorded version as an update from 1.0.0', () => {
+    expect(versions(takeWhatsNew(path, '2.0.0', true))).toEqual(['2.0.0'])
+  })
+
+  it('stays quiet on a fresh install, but records the version', () => {
+    expect(takeWhatsNew(path, '2.0.0', false)).toEqual([])
+    expect(existsSync(path)).toBe(true)
+    expect(takeWhatsNew(path, '2.0.0', true)).toEqual([])
+  })
+
+  it('does not repeat notes after going back to an older version', () => {
+    writeFileSync(path, JSON.stringify({ lastVersion: '2.0.0' }))
+    expect(takeWhatsNew(path, '1.0.0', true)).toEqual([])
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ lastVersion: '2.0.0' })
+    expect(takeWhatsNew(path, '2.0.0', true)).toEqual([])
+  })
+})

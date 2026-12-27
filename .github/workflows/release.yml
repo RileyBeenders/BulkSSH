@@ -3,6 +3,9 @@ name: Build Windows packages
 # Builds the installer and portable exe and attaches them to the workflow
 # run. Run it by hand (Actions tab -> Run workflow) or by pushing a tag like
 # v0.1.0. It does not publish a GitHub release.
+#
+# Attach every file from the artifact to the release, all from the same run:
+# the in-app updater reads latest.yml and checks the installer's hash against it.
 
 on:
   workflow_dispatch:
@@ -37,4 +40,6 @@ jobs:
           name: BulkSSH-windows
           path: |
             dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
           if-no-files-found: error

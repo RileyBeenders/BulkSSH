@@ -3,10 +3,12 @@ import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { DeviceInput } from '@shared/device'
 import { MAX_COMMAND_LENGTH, type ConnectRequest } from '@shared/session'
+import type { ReleaseNotes } from '@shared/whatsNew'
 import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
 import type { SessionManager } from './sessionManager'
 import type { SettingsStore } from './settingsStore'
+import type { Updater } from './updater'
 
 // Every IPC message is validated here: the renderer is treated as untrusted input.
 export interface IpcDeps {
@@ -15,11 +17,14 @@ export interface IpcDeps {
   sessions: SessionManager
   settings: SettingsStore
   credentials: CredentialStore
+  updater: Updater
+  // Notes to show once after an update; empty on every other start.
+  whatsNew: ReleaseNotes[]
 }
 
 const MAX_EXPORT_CHARS = 50 * 1024 * 1024
 
-export function registerIpc({ win, devices, sessions, settings, credentials }: IpcDeps): void {
+export function registerIpc({ win, devices, sessions, settings, credentials, updater, whatsNew }: IpcDeps): void {
   const fromWindow = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => e.sender === win.webContents
 
   const handle = <A extends unknown[], R>(channel: string, fn: (...args: A) => R): void => {
@@ -30,6 +35,19 @@ export function registerIpc({ win, devices, sessions, settings, credentials }: I
   }
 
   handle('app:version', () => app.getVersion())
+
+  // Kept until dismissed, so a reloaded window still shows the box.
+  let pendingNotes = whatsNew
+  handle('app:whatsNew', () => pendingNotes)
+  handle('app:dismissWhatsNew', () => {
+    pendingNotes = []
+  })
+
+  // The renderer can only ask for a check or an install; what gets downloaded
+  // and from where is fixed in the main process.
+  handle('update:state', () => updater.getState())
+  handle('update:check', () => updater.check())
+  handle('update:install', () => updater.install())
 
   handle('settings:get', () => settings.get())
   handle('settings:save', (input: unknown) => settings.save(input))

@@ -2,14 +2,17 @@ import { useState, type FormEvent } from 'react'
 import { MAX_BROADCAST_TIMEOUT_SEC, MAX_PAGE_SIZE, validateSettings, type Settings } from '@shared/settings'
 import { bridge } from '../bridge'
 import { Modal } from './Modal'
+import { UpdateSection } from './UpdateSection'
 
 interface Props {
   settings: Settings
+  version: string
+  liveCount: number
   onSaved: (settings: Settings) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ settings, onSaved, onClose }: Props): React.JSX.Element {
+export function SettingsDialog({ settings, version, liveCount, onSaved, onClose }: Props): React.JSX.Element {
   const [pageSize, setPageSize] = useState(String(settings.pageSize))
   const [timeout, setTimeoutSec] = useState(String(settings.broadcastTimeoutSec))
   const [autoReconnect, setAutoReconnect] = useState(settings.autoReconnect)
@@ -43,6 +46,7 @@ export function SettingsDialog({ settings, onSaved, onClose }: Props): React.JSX
           <input type="checkbox" checked={autoReconnect} onChange={(e) => setAutoReconnect(e.target.checked)} />
           Reconnect automatically when a connection drops (up to 5 tries)
         </label>
+        <UpdateSection version={version} liveCount={liveCount} />
         {errors.length > 0 && (
           <ul className="errors">
             {errors.map((err) => (

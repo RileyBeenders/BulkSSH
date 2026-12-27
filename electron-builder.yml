@@ -7,11 +7,18 @@ directories:
 files:
   - out/**
   - package.json
-# Only ssh2 (pure JavaScript) is needed at runtime. Its optional native
+# ssh2 (pure JavaScript) is used at runtime. Its optional native
 # speed-ups (cpu-features, sshcrypto) are never built, so skip native rebuilds;
 # this also means no C++ build tools are needed to package the app.
 npmRebuild: false
 buildDependenciesFromSource: false
+# Where the in-app updater looks for new versions. Builds never publish
+# (--publish never), but this makes them write latest.yml, which must be
+# attached to the GitHub release together with the installer.
+publish:
+  provider: github
+  owner: RileyBeenders
+  repo: BulkSSH
 win:
   icon: build/icon.png
   target:

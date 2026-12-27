@@ -122,6 +122,10 @@ Chosen in Phase 0: `electron-vite` (bundler), React (UI), Vitest (tests), electr
 
 - Released 2026-10-17 as the first GitHub release (`v1.0.0`): everything above plus the Edit list / Delete controls moved to the bottom of the sidebar, and a short README.
 
+## v2.0 (in progress, branch `Version-2.0`)
+
+- **Updater** (done 2026-12-26): a **Check for updates** button in Settings; when a newer GitHub release exists, **Update Now** downloads it, closes the app, runs the installer silently and reopens. The first start of a new version shows a small "What's new" box, once. 1.0.0 has no updater, so moving to 2.0.0 is one last manual install.
+
 ## Future roadmap (after v1)
 
 Each item builds on the transport interface or session manager:
