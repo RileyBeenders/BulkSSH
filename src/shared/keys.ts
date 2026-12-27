@@ -13,10 +13,12 @@ export interface KeyLike {
 // Shortcuts the app handles even while a terminal has focus; they never
 // reach the device:
 //   Ctrl+PageUp / Ctrl+PageDown  previous/next page (or device, in focus view)
+//   Ctrl+Tab / Ctrl+Shift+Tab    next/previous tab, as in a browser
 //   Ctrl+Shift+M                 toggle mirroring
 //   Ctrl+Shift+F                 toggle focus view
 export function isAppShortcut(e: KeyLike): boolean {
   if (!e.ctrlKey || e.altKey || e.metaKey) return false
+  if (e.key === 'Tab') return true
   if (!e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown')) return true
   return e.shiftKey && (e.code === 'KeyM' || e.code === 'KeyF')
 }

@@ -8,6 +8,7 @@ import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
 import { KnownHosts } from './knownHosts'
 import { ProfileStore } from './profileStore'
+import { TabStore } from './tabStore'
 import { RELEASES_PAGE } from './releases'
 import { SessionManager } from './sessionManager'
 import { SettingsStore } from './settingsStore'
@@ -146,6 +147,7 @@ app.whenReady().then(() => {
   const appState = new AppStateStore(join(userData, 'app-state.json'))
   const whatsNew = whatsNewOnStart(userData, appState)
   const devices = new DeviceStore(join(userData, 'devices.json'))
+  const tabs = new TabStore(join(userData, 'tabs.json'))
   const settings = new SettingsStore(join(userData, 'settings.json'))
   // OS-encrypted (DPAPI on Windows); only ciphertext reaches the disk.
   const credentials = new CredentialStore(join(userData, 'credentials.json'), {
@@ -180,7 +182,7 @@ app.whenReady().then(() => {
   })
   const terminalTheme = () => readConsoleTheme(nativeTheme.shouldUseDarkColors)
   nativeTheme.on('updated', () => void terminalTheme().then((theme) => send('theme:terminalChanged', theme)))
-  registerIpc({ win, devices, sessions, settings, credentials, updater, terminalTheme, profiles, setAppearance, whatsNew })
+  registerIpc({ win, devices, tabs, sessions, settings, credentials, updater, terminalTheme, profiles, setAppearance, whatsNew })
   if (settings.get().askUpdatesOnStart) void updater.check(true)
 })
 

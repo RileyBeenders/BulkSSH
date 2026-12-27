@@ -10,6 +10,7 @@ import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
 import type { ProfileStore } from './profileStore'
 import type { SessionManager } from './sessionManager'
+import type { TabStore } from './tabStore'
 import type { SettingsStore } from './settingsStore'
 import type { Updater } from './updater'
 
@@ -17,6 +18,7 @@ import type { Updater } from './updater'
 export interface IpcDeps {
   win: BrowserWindow
   devices: DeviceStore
+  tabs: TabStore
   sessions: SessionManager
   settings: SettingsStore
   credentials: CredentialStore
@@ -127,6 +129,7 @@ export function registerIpc(deps: IpcDeps): void {
     sessions.close(deviceId)
     credentials.delete(deviceId)
     devices.delete(deviceId)
+    tabs.forget([deviceId])
   })
   // Deleting a device also disconnects it and forgets its saved secret.
   handle('devices:deleteMany', (ids: unknown) => {
@@ -136,6 +139,29 @@ export function registerIpc(deps: IpcDeps): void {
       credentials.delete(id)
     }
     devices.deleteMany(ids)
+    tabs.forget(ids)
+  })
+
+  // Every change answers with the new state.
+  const { tabs } = deps
+  handle('tabs:get', () => tabs.state())
+  handle('tabs:create', (name: unknown, ids: unknown) => {
+    if (!isIdList(ids)) throw new Error('Invalid device list')
+    tabs.create(name, ids)
+    return tabs.state()
+  })
+  handle('tabs:rename', (id: unknown, name: unknown) => {
+    tabs.rename(requireString(id, 'tab'), name)
+    return tabs.state()
+  })
+  handle('tabs:close', (id: unknown) => {
+    tabs.close(requireString(id, 'tab'))
+    return tabs.state()
+  })
+  handle('tabs:move', (ids: unknown, tabId: unknown) => {
+    if (!isIdList(ids)) throw new Error('Invalid device list')
+    tabs.move(ids, requireString(tabId, 'tab'))
+    return tabs.state()
   })
 
   // The renderer only learns *whether* a secret is saved, never the secret.

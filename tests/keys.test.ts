@@ -14,7 +14,9 @@ const ctrl = { ctrlKey: true }
 const ctrlShift = { ctrlKey: true, shiftKey: true }
 
 describe('isAppShortcut', () => {
-  it('claims paging, mirror and focus shortcuts', () => {
+  it('claims tab, paging, mirror and focus shortcuts', () => {
+    expect(isAppShortcut(key('Tab', ctrl, 'Tab'))).toBe(true)
+    expect(isAppShortcut(key('Tab', ctrlShift, 'Tab'))).toBe(true)
     expect(isAppShortcut(key('PageUp', ctrl, 'PageUp'))).toBe(true)
     expect(isAppShortcut(key('PageDown', ctrl, 'PageDown'))).toBe(true)
     expect(isAppShortcut(key('KeyM', ctrlShift, 'M'))).toBe(true)
@@ -22,6 +24,7 @@ describe('isAppShortcut', () => {
   })
 
   it('leaves everything else to the device', () => {
+    expect(isAppShortcut(key('Tab', {}, 'Tab'))).toBe(false) // completion
     expect(isAppShortcut(key('PageUp', {}, 'PageUp'))).toBe(false) // plain PageUp (less, vim)
     expect(isAppShortcut(key('PageUp', ctrlShift, 'PageUp'))).toBe(false)
     expect(isAppShortcut(key('KeyM', ctrl, 'm'))).toBe(false) // Ctrl+M = Enter

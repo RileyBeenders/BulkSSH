@@ -13,6 +13,7 @@ import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/pagi
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
 import type { ProfileState, SavedProfile, UiProfile } from '@shared/profile'
+import { DEFAULT_TABS, MAIN_TAB_ID, tabOf, type Tab, type TabState } from '@shared/tabs'
 import type { UpdateState } from '@shared/update'
 import { displayVersion } from '@shared/version'
 import type { ReleaseNotes } from '@shared/whatsNew'
@@ -24,16 +25,20 @@ import { ConfirmDanger, type DangerConfirmation } from './components/ConfirmDang
 import { ConfirmDelete } from './components/ConfirmDelete'
 import { DeviceForm, type DeviceFormResult } from './components/DeviceForm'
 import { DeviceList } from './components/DeviceList'
+import { DeviceMenu, type MenuAction } from './components/DeviceMenu'
 import { Icon } from './components/Icon'
 import { Pager } from './components/Pager'
 import { ProfileEditor } from './components/ProfileEditor'
 import { ProfilesDialog } from './components/ProfilesDialog'
 import { SecretPrompt } from './components/SecretPrompt'
 import { SettingsDialog } from './components/SettingsDialog'
+import { ConfirmCloseTab, TabName } from './components/TabDialogs'
+import { TabStrip } from './components/TabStrip'
 import { Tile } from './components/Tile'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { WhatsNew } from './components/WhatsNew'
 import { applyProfile } from './profileStyle'
+import { EMPTY_VIEW, withoutDevices, withoutTile, type BarMemory, type TabView } from './tabView'
 import {
   bufferText,
   disposeTerminal,
@@ -74,10 +79,50 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   const [statuses, setStatuses] = useState<Record<string, SessionStatusEvent>>({})
   // Devices with a tile in the grid. Tiles stay after a disconnect until closed.
   const [openIds, setOpenIds] = useState<string[]>([])
-  const [page, setPage] = useState(0)
-  const [activeId, setActiveId] = useState<string | null>(null)
-  // A device whose page should be shown once it is in the open list.
-  const [revealId, setRevealId] = useState<string | null>(null)
+
+  // Tabs. Each has its own view state, so they behave like separate windows.
+  const [tabs, setTabs] = useState<TabState>(DEFAULT_TABS)
+  const tabsRef = useRef(tabs)
+  const applyTabs = (next: TabState): void => {
+    tabsRef.current = next
+    setTabs(next)
+  }
+  const [chosenTab, setChosenTab] = useState(MAIN_TAB_ID)
+  const tabId = tabs.tabs.some((t) => t.id === chosenTab) ? chosenTab : MAIN_TAB_ID
+  const [views, setViews] = useState<Record<string, TabView>>({})
+  const viewOf = (id: string): TabView => views[id] ?? EMPTY_VIEW
+  const changeView = (id: string, change: (view: TabView) => TabView): void =>
+    setViews((all) => ({ ...all, [id]: change(all[id] ?? EMPTY_VIEW) }))
+  // A setter for one field, in the current tab unless another is given.
+  const setter =
+    <K extends keyof TabView>(key: K) =>
+    (value: TabView[K] | ((old: TabView[K]) => TabView[K]), tab = tabId): void =>
+      changeView(tab, (v) => ({ ...v, [key]: typeof value === 'function' ? value(v[key]) : value }))
+  const { page, activeId, revealId, checked, mirrorOn, focusId, broadcast, selecting, selected } = viewOf(tabId)
+  const setPage = setter('page')
+  const setActiveId = setter('activeId')
+  const setRevealId = setter('revealId')
+  const setChecked = setter('checked')
+  const setMirrorOn = setter('mirrorOn')
+  const setFocusId = setter('focusId')
+  const setMirrorBeforeFocus = setter('mirrorBeforeFocus')
+  const setBroadcast = setter('broadcast')
+  const setSelecting = setter('selecting')
+  const setSelected = setter('selected')
+  // Makes a device the active one in its own tab.
+  const reveal = (deviceId: string): void =>
+    changeView(tabOf(tabsRef.current, deviceId), (v) => ({ ...v, activeId: deviceId, revealId: deviceId }))
+  const barMemory = useRef(new Map<string, BarMemory>())
+  const memoryOf = (id: string): BarMemory => {
+    let memory = barMemory.current.get(id)
+    if (!memory) barMemory.current.set(id, (memory = { command: '', history: [] }))
+    return memory
+  }
+  const [menu, setMenu] = useState<{ device: Device; ids: string[]; x: number; y: number } | null>(null)
+  // The name box: for a new tab (with devices to move into it) or an existing one.
+  const [naming, setNaming] = useState<{ tab: Tab } | { moving: string[] } | null>(null)
+  const [closingTab, setClosingTab] = useState<Tab | null>(null)
+
   const [editing, setEditing] = useState<Editing>(null)
   const [showSettings, setShowSettings] = useState(false)
   // Non-empty only on the first start after an update.
@@ -87,17 +132,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   const [update, setUpdate] = useState<UpdateState>({ phase: 'idle' })
   const [updating, setUpdating] = useState(false)
   const [prompts, setPrompts] = useState<PromptEntry[]>([])
-  // "Edit list" mode: pick several devices to delete at once.
-  const [selecting, setSelecting] = useState(false)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState(false)
-  // Devices that receive mirrored keystrokes and broadcast commands.
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
-  const [mirrorOn, setMirrorOn] = useState(false)
-  // Focus view: one device full size instead of the grid.
-  const [focusId, setFocusId] = useState<string | null>(null)
-  const mirrorBeforeFocus = useRef(false)
-  const [broadcast, setBroadcast] = useState<BroadcastRun | null>(null)
   const broadcastId = useRef(0)
   // A risky command waiting for confirmation, and what to do if confirmed.
   const [confirmation, setConfirmation] = useState<(DangerConfirmation & { run: () => void }) | null>(null)
@@ -116,6 +151,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     void bridge.whatsNew.get().then(setWhatsNew)
     void bridge.settings.get().then(setSettings)
     void bridge.devices.list().then(setDevices)
+    void bridge.tabs.get().then(applyTabs)
     void refreshCredentials()
     // After a reload (e.g. the page crashed) sessions may still be live in the
     // main process: show them again.
@@ -154,12 +190,15 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   // Grid paging. Open tiles are ordered by device number, not by open order.
   const pageSize = look.layout.pageSize ?? settings.pageSize
   const openSet = new Set(openIds)
-  const openDevices = devices.filter((d) => openSet.has(d.id))
+  const devicesIn = (tab: string): Device[] => devices.filter((d) => tabOf(tabs, d.id) === tab)
+  const tabDevices = devicesIn(tabId)
+  const openDevices = tabDevices.filter((d) => openSet.has(d.id))
   const pages = pageCount(openDevices.length, pageSize)
   const currentPage = clampPage(page, openDevices.length, pageSize)
   const pageDevices = pageSlice(openDevices, currentPage, pageSize)
   const shape = gridShape(Math.min(pageSize, openDevices.length))
-  const numberOf = (id: string): number => devices.findIndex((d) => d.id === id) + 1
+  // Devices are numbered within their tab.
+  const numberOf = (id: string): number => devicesIn(tabOf(tabs, id)).findIndex((d) => d.id === id) + 1
   const statusOf = (id: string) => statuses[id]?.status
   const isLive = (id: string): boolean => {
     const s = statusOf(id)
@@ -174,6 +213,9 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     prompts.length > 0 ||
     confirmation !== null ||
     confirmDelete ||
+    naming !== null ||
+    closingTab !== null ||
+    menu !== null ||
     whatsNew.length > 0
   // Waits for any other box to close instead of covering it.
   const showUpdatePrompt = !otherModalOpen && (updating || (update.phase === 'ready' && update.ask))
@@ -192,7 +234,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     if (!activeId || modalOpen) return
     const frame = requestAnimationFrame(() => focusTerminal(activeId))
     return () => cancelAnimationFrame(frame)
-  }, [activeId, currentPage, modalOpen, focusDevice])
+  }, [tabId, activeId, currentPage, modalOpen, focusDevice])
 
   const goToPage = (target: number): void => {
     const next = clampPage(target, openDevices.length, pageSize)
@@ -205,7 +247,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   // switched on again while in focus view.
   const enterFocus = (deviceId: string): void => {
     if (!focusDevice) {
-      mirrorBeforeFocus.current = mirrorOn
+      setMirrorBeforeFocus(mirrorOn)
       setMirrorOn(false)
     }
     setFocusId(deviceId)
@@ -213,7 +255,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   }
   const exitFocus = (): void => {
     if (!focusDevice) return
-    if (!mirrorOn) setMirrorOn(mirrorBeforeFocus.current)
+    if (!mirrorOn) setMirrorOn(viewOf(tabId).mirrorBeforeFocus)
     setFocusId(null)
     setActiveId(focusDevice.id)
     setRevealId(focusDevice.id)
@@ -227,8 +269,14 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     setActiveId(next.id)
   }
 
+  const stepTab = (delta: number): void => {
+    const index = tabs.tabs.findIndex((t) => t.id === tabId)
+    setChosenTab(tabs.tabs[(index + delta + tabs.tabs.length) % tabs.tabs.length].id)
+  }
+
   const handleShortcut = (e: KeyboardEvent): void => {
-    if (e.code === 'KeyM') setMirrorOn((on) => !on)
+    if (e.key === 'Tab') stepTab(e.shiftKey ? -1 : 1)
+    else if (e.code === 'KeyM') setMirrorOn((on) => !on)
     else if (e.code === 'KeyF') {
       if (focusDevice) exitFocus()
       else if (activeId && openSet.has(activeId)) enterFocus(activeId)
@@ -245,9 +293,16 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
 
   // Mirror routing. Typed input always goes to the tile it was typed in (the
   // driver); with mirroring on it also goes to every other checked, connected
-  // device. Terminal replies (cursor reports, mouse events…) are never mirrored.
-  const mirrorState = useRef({ mirrorOn, checked, isConnected })
-  mirrorState.current = { mirrorOn, checked, isConnected }
+  // device in the same tab. Terminal replies (cursor reports, mouse events…)
+  // are never mirrored.
+  const mirrorTargetsOf = (deviceId: string): string[] => {
+    const tab = tabOf(tabs, deviceId)
+    const view = viewOf(tab)
+    if (!view.mirrorOn) return []
+    return mirrorTargets(deviceId, view.checked, (id) => isConnected(id) && tabOf(tabs, id) === tab)
+  }
+  const mirrorState = useRef({ mirrorTargetsOf, numberOf })
+  mirrorState.current = { mirrorTargetsOf, numberOf }
   useEffect(() => {
     setInputHandler((deviceId, data) => {
       if (!bridge) return
@@ -256,7 +311,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
 
       let tracker = trackers.current.get(deviceId)
       if (!tracker) trackers.current.set(deviceId, (tracker = new LineTracker()))
-      const targets = m.mirrorOn ? mirrorTargets(deviceId, m.checked, m.isConnected) : []
+      const targets = m.mirrorTargetsOf(deviceId)
       const send = (): void => {
         tracker.commit(data)
         if (targets.length > 0) bridge?.session.writeMany([deviceId, ...targets], data)
@@ -274,7 +329,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
         reasons: [...new Set(risky.flatMap((l) => l.reasons))],
         uncertain: risky.some((l) => !l.known),
         targets: [deviceId, ...targets].map((id) => ({
-          number: all.findIndex((d) => d.id === id) + 1,
+          number: m.numberOf(id),
           name: all.find((d) => d.id === id)?.name ?? id
         })),
         run: send
@@ -317,13 +372,10 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   }
 
   const connect = useCallback(
-    async (device: Device, secrets?: LoginSecrets, reveal = true, remember?: boolean) => {
+    async (device: Device, secrets?: LoginSecrets, show = true, remember?: boolean) => {
       if (!bridge) return
       setOpenIds((ids) => (ids.includes(device.id) ? ids : [...ids, device.id]))
-      if (reveal) {
-        setActiveId(device.id)
-        setRevealId(device.id)
-      }
+      if (show) reveal(device.id)
       const term = getTerminal(device.id)
       const result = await bridge.session.connect({ deviceId: device.id, secrets, remember, cols: term.cols, rows: term.rows })
       if (remember !== undefined || !result.ok) void refreshCredentials()
@@ -355,29 +407,24 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   const connectMany = (list: Device[]): void => {
     const targets = list.filter((d) => !isLive(d.id))
     if (targets.length === 0) return
-    setActiveId(targets[0].id)
     for (const d of targets) {
       if (needsPrompt(d)) enqueuePrompt(d, undefined, targets.length > 1)
       else void connect(d, undefined, false)
     }
-    setRevealId(targets[0].id)
+    reveal(targets[0].id)
   }
 
-  const connectAll = (): void => connectMany(devices)
+  const connectAll = (): void => connectMany(tabDevices)
 
   const disconnectAll = (): void => {
-    for (const d of devices) if (isLive(d.id)) void bridge?.session.close(d.id)
+    for (const d of tabDevices) if (isLive(d.id)) void bridge?.session.close(d.id)
   }
 
   const closeTile = (device: Device): void => {
     if (isLive(device.id)) void bridge?.session.close(device.id)
     setOpenIds((ids) => ids.filter((id) => id !== device.id))
     disposeTerminal(device.id)
-    if (activeId === device.id) setActiveId(null)
-    if (focusId === device.id) {
-      if (!mirrorOn) setMirrorOn(mirrorBeforeFocus.current)
-      setFocusId(null)
-    }
+    changeView(tabOf(tabsRef.current, device.id), (v) => withoutTile(v, device.id))
   }
 
   const toggleChecked = (device: Device): void => {
@@ -388,13 +435,13 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
       return next
     })
   }
-  const checkAll = (): void => setChecked(new Set(devices.map((d) => d.id)))
+  const checkAll = (): void => setChecked(new Set(tabDevices.map((d) => d.id)))
   const checkNone = (): void => setChecked(new Set())
-  const checkInvert = (): void => setChecked((set) => new Set(devices.filter((d) => !set.has(d.id)).map((d) => d.id)))
+  const checkInvert = (): void => setChecked((set) => new Set(tabDevices.filter((d) => !set.has(d.id)).map((d) => d.id)))
 
-  const broadcastTargets = devices.filter((d) => checked.has(d.id) && isConnected(d.id))
-  const driver = activeId && openSet.has(activeId) ? devices.find((d) => d.id === activeId) ?? null : null
-  const liveMirrorTargets = mirrorOn && driver ? mirrorTargets(driver.id, checked, isConnected) : []
+  const broadcastTargets = tabDevices.filter((d) => checked.has(d.id) && isConnected(d.id))
+  const driver = openDevices.find((d) => d.id === activeId) ?? null
+  const liveMirrorTargets = driver ? mirrorTargetsOf(driver.id) : []
   const mirrorRole = (id: string): 'driver' | 'target' | null => {
     if (liveMirrorTargets.length === 0) return null
     if (id === driver?.id) return 'driver'
@@ -456,7 +503,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     await bridge.devices.removeMany(doomed.map((d) => d.id))
     forgetDevices(doomed)
     setSelected(new Set())
-    if (doomed.length === devices.length) setSelecting(false)
+    if (doomed.length === tabDevices.length) setSelecting(false)
   }
 
   // Drops deleted devices from every piece of UI state. (The main process
@@ -469,8 +516,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     }
     const keep = (id: string): boolean => !ids.has(id)
     setPrompts((q) => q.filter((p) => keep(p.device.id)))
-    setChecked((set) => new Set([...set].filter(keep)))
-    setSelected((set) => new Set([...set].filter(keep)))
+    setViews((all) => Object.fromEntries(Object.entries(all).map(([tab, v]) => [tab, withoutDevices(v, ids)])))
     setDevices((ds) => ds.filter((d) => keep(d.id)))
     void refreshCredentials()
   }
@@ -484,18 +530,67 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     })
   }
 
+  // Moves devices to another tab, still connected. Their send-to ticks stay
+  // behind, so a moved device never joins mirroring there by surprise.
+  const leaveTab = (ids: readonly string[]): void => {
+    const gone = new Set(ids)
+    setViews((all) => Object.fromEntries(Object.entries(all).map(([tab, v]) => [tab, withoutDevices(v, gone)])))
+  }
+  const moveTo = async (ids: string[], tab: string): Promise<void> => {
+    if (!bridge) return
+    const next = await bridge.tabs.move(ids, tab)
+    leaveTab(ids)
+    applyTabs(next)
+  }
+  const submitTabName = async (name: string): Promise<void> => {
+    if (!bridge || !naming) return
+    if ('tab' in naming) applyTabs(await bridge.tabs.rename(naming.tab.id, name))
+    else {
+      const next = await bridge.tabs.create(name, naming.moving)
+      leaveTab(naming.moving)
+      applyTabs(next)
+      // An empty tab is opened to be filled; moving devices keeps you here.
+      if (naming.moving.length === 0) setChosenTab(next.tabs[next.tabs.length - 1].id)
+    }
+    setNaming(null)
+  }
+  const closeTab = async (tab: Tab): Promise<void> => {
+    if (!bridge) return
+    const ids = devicesIn(tab.id).map((d) => d.id)
+    const next = await bridge.tabs.close(tab.id)
+    leaveTab(ids)
+    applyTabs(next)
+    barMemory.current.delete(tab.id)
+    setViews(({ [tab.id]: _closed, ...rest }) => rest)
+    setClosingTab(null)
+  }
+  const requestCloseTab = (tab: Tab): void => {
+    if (devicesIn(tab.id).length > 0) setClosingTab(tab)
+    else void closeTab(tab)
+  }
+  const openMenu = (device: Device, x: number, y: number): void =>
+    setMenu({ device, x, y, ids: selecting && selected.has(device.id) ? [...selected] : [device.id] })
+
   const stopSelecting = (): void => {
     setSelecting(false)
     setSelected(new Set())
   }
 
-  const onSaved = ({ devices: saved, connect: connectNow }: DeviceFormResult): void => {
+  const onSaved = async ({ devices: saved, connect: connectNow }: DeviceFormResult): Promise<void> => {
+    // New devices belong to the tab they were added in.
+    const added = saved.filter((s) => !devices.some((d) => d.id === s.id)).map((d) => d.id)
+    if (bridge && added.length > 0 && tabId !== MAIN_TAB_ID) applyTabs(await bridge.tabs.move(added, tabId))
     setDevices((ds) => {
       const next = ds.map((d) => saved.find((s) => s.id === d.id) ?? d)
       return [...next, ...saved.filter((s) => !ds.some((d) => d.id === s.id))]
     })
     setEditing(null)
-    if (saved.length > 0) setActiveId(saved[0].id)
+    if (saved.length > 0) {
+      // Devices that were saved before may be in another tab: go there.
+      const homes = saved.map((d) => tabOf(tabsRef.current, d.id))
+      if (!homes.includes(tabId)) setChosenTab(homes[0])
+      setActiveId(saved[0].id, homes[0])
+    }
     if (connectNow) connectMany(saved)
     // Changing how a device signs in forgets what was saved for it.
     void refreshCredentials()
@@ -513,6 +608,8 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   }
 
   const liveCount = devices.filter((d) => isLive(d.id)).length
+  const liveIn = (tab: string): number => devicesIn(tab).filter((d) => isLive(d.id)).length
+  const tabLive = liveIn(tabId)
 
   const exportTerminal = async (d: Device): Promise<void> => {
     if (!bridge || !hasTerminal(d.id)) return
@@ -541,6 +638,14 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     />
   )
 
+  const deviceActions = (d: Device): MenuAction[] => [
+    isLive(d.id)
+      ? { label: 'Disconnect', run: () => void bridge?.session.close(d.id) }
+      : { label: 'Connect', run: () => onConnect(d) },
+    { label: 'Edit', run: () => setEditing({ device: d }) },
+    { label: 'Delete', run: () => void onDelete(d), danger: true }
+  ]
+
   const listToggle = (
     <button
       className="list-toggle"
@@ -555,6 +660,15 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
 
   return (
     <div className="shell" data-list={showList ? (look.layout.sidebar === 'right' ? 'right' : 'left') : 'hidden'}>
+      <TabStrip
+        tabs={tabs.tabs}
+        activeId={tabId}
+        liveCount={liveIn}
+        onSelect={setChosenTab}
+        onNew={() => setNaming({ moving: [] })}
+        onRename={(tab) => setNaming({ tab })}
+        onClose={requestCloseTab}
+      />
       <aside className="devices" hidden={!showList}>
         {selecting ? (
           <>
@@ -563,15 +677,15 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
             </div>
             <div className="send-to-actions">
               <span className="muted">{selected.size} selected:</span>
-              <button onClick={() => setSelected(new Set(devices.map((d) => d.id)))} disabled={devices.length === 0}>
+              <button onClick={() => setSelected(new Set(tabDevices.map((d) => d.id)))} disabled={tabDevices.length === 0}>
                 All
               </button>
               <button onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
                 None
               </button>
               <button
-                onClick={() => setSelected((set) => new Set(devices.filter((d) => !set.has(d.id)).map((d) => d.id)))}
-                disabled={devices.length === 0}
+                onClick={() => setSelected((set) => new Set(tabDevices.filter((d) => !set.has(d.id)).map((d) => d.id)))}
+                disabled={tabDevices.length === 0}
               >
                 Invert
               </button>
@@ -580,35 +694,35 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
         ) : (
           <>
             <div className="devices-header">
-              <h2>Devices</h2>
+              <h2>{tabs.tabs.find((t) => t.id === tabId)?.name}</h2>
               <button className="primary" onClick={() => setEditing({ device: null })} disabled={!bridge}>
                 <Icon name="plus" /> Add
               </button>
             </div>
             <div className="bulk-actions">
-              <button onClick={connectAll} disabled={!bridge || liveCount === devices.length}>
+              <button onClick={connectAll} disabled={!bridge || tabLive === tabDevices.length}>
                 Connect all
               </button>
-              <button onClick={disconnectAll} disabled={liveCount === 0}>
+              <button onClick={disconnectAll} disabled={tabLive === 0}>
                 Disconnect all
               </button>
             </div>
             <div className="send-to-actions">
               <span className="muted">Send to {checked.size}:</span>
-              <button onClick={checkAll} disabled={devices.length === 0}>
+              <button onClick={checkAll} disabled={tabDevices.length === 0}>
                 All
               </button>
               <button onClick={checkNone} disabled={checked.size === 0}>
                 None
               </button>
-              <button onClick={checkInvert} disabled={devices.length === 0}>
+              <button onClick={checkInvert} disabled={tabDevices.length === 0}>
                 Invert
               </button>
             </div>
           </>
         )}
         <DeviceList
-          devices={devices}
+          devices={tabDevices}
           activeId={activeId}
           openIds={openSet}
           checked={checked}
@@ -623,6 +737,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
           onDisconnect={(d) => void bridge?.session.close(d.id)}
           onEdit={(d) => setEditing({ device: d })}
           onDelete={(d) => void onDelete(d)}
+          onMenu={openMenu}
         />
         <footer className="sidebar-footer">
           {selecting ? (
@@ -632,7 +747,19 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
                 onClick={() => setConfirmDelete(true)}
                 disabled={selected.size === 0}
               >
-                Delete {selected.size > 0 ? `${selected.size} ` : ''}selected
+                Delete {selected.size > 0 ? selected.size : ''}
+              </button>
+              <button
+                className="grow"
+                disabled={selected.size === 0}
+                aria-haspopup="menu"
+                onClick={(e) => {
+                  const first = tabDevices.find((d) => selected.has(d.id))
+                  const box = e.currentTarget.getBoundingClientRect()
+                  if (first) openMenu(first, box.left, box.top)
+                }}
+              >
+                Move {selected.size > 0 ? selected.size : ''}
               </button>
               <button className="primary" onClick={stopSelecting}>
                 Done
@@ -645,8 +772,8 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
               </span>
               <button
                 onClick={() => setSelecting(true)}
-                disabled={devices.length === 0}
-                title="Select several devices to delete them at once"
+                disabled={tabDevices.length === 0}
+                title="Select several devices to move or delete them at once"
               >
                 Edit list
               </button>
@@ -674,7 +801,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
                 devices · Ctrl+PageUp/PageDown for the previous/next one
               </span>
               <span className="grow" />
-              <span className="muted">{liveCount} connected</span>
+              <span className="muted">{tabLive} connected</span>
             </div>
             <div className="focus-view">{renderTile(focusDevice, true)}</div>
           </>
@@ -685,7 +812,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
               <Pager page={currentPage} pages={pages} onPage={goToPage} />
               <span className="grow" />
               <span className="muted">
-                {liveCount} connected · {openDevices.length} open · {pageSize} per page
+                {tabLive} connected · {openDevices.length} open · {pageSize} per page
               </span>
             </div>
             {pageDevices.length > 0 ? (
@@ -700,7 +827,13 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
               </div>
             ) : (
               <div className="empty">
-                <p>{devices.length === 0 ? 'Add a device to get started.' : 'Connect a device to open it here.'}</p>
+                <p>
+                  {tabDevices.length > 0
+                    ? 'Connect a device to open it here.'
+                    : devices.length === 0
+                      ? 'Add a device to get started.'
+                      : 'Add a device here, or right-click one in another tab and choose Move to.'}
+                </p>
               </div>
             )}
           </>
@@ -709,6 +842,8 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
           <BroadcastResults run={broadcast} onClose={() => setBroadcast(null)} onExport={() => void exportBroadcast(broadcast)} />
         )}
         <BroadcastBar
+          key={tabId}
+          memory={memoryOf(tabId)}
           // Never out of sight while keystrokes go to several devices.
           forced={mirrorOn}
           mirrorOn={mirrorOn}
@@ -730,8 +865,39 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
             await bridge?.credentials.forget(id)
             await refreshCredentials()
           }}
-          onSaved={onSaved}
+          onSaved={(r) => void onSaved(r)}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {menu && (
+        <DeviceMenu
+          x={menu.x}
+          y={menu.y}
+          tabs={tabs.tabs}
+          currentTab={tabId}
+          actions={menu.ids.length > 1 || selecting ? [] : deviceActions(menu.device)}
+          onMove={(tab) => void moveTo(menu.ids, tab)}
+          onNewTab={() => setNaming({ moving: menu.ids })}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {naming && (
+        <TabName
+          title={'tab' in naming ? 'Rename tab' : 'New tab'}
+          initial={'tab' in naming ? naming.tab.name : ''}
+          note={'moving' in naming ? movingNote(naming.moving.map((id) => devices.find((d) => d.id === id)?.name ?? id)) : undefined}
+          submitLabel={'tab' in naming ? 'Rename' : 'Create tab'}
+          onSubmit={submitTabName}
+          onClose={() => setNaming(null)}
+        />
+      )}
+      {closingTab && (
+        <ConfirmCloseTab
+          name={closingTab.name}
+          mainName={tabs.tabs[0].name}
+          deviceCount={devicesIn(closingTab.id).length}
+          onConfirm={() => void closeTab(closingTab)}
+          onClose={() => setClosingTab(null)}
         />
       )}
       {confirmDelete && (
@@ -837,6 +1003,9 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
 function loginShape({ device, wants }: PromptEntry): string {
   return JSON.stringify([device.auth.type === 'key' ? device.auth.keyPath : null, allExtras(device.auth, wants ?? [])])
 }
+
+const movingNote = (names: string[]): string | undefined =>
+  names.length === 0 ? undefined : names.length === 1 ? `${names[0]} moves into it.` : `${names.length} devices move into it.`
 
 const givenExtras = (secrets: LoginSecrets = {}): ServerSecret[] =>
   (['password', 'passphrase'] as const).filter((s) => secrets[s] !== undefined)
