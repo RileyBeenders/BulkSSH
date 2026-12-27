@@ -1,3 +1,4 @@
+import { cleanName as text } from './names'
 import type { CursorStyle, TerminalColors } from './terminalTheme'
 import { MAX_PAGE_SIZE } from './settings'
 
@@ -173,13 +174,6 @@ export function parseProfile(fileText: string): UiProfile {
   return normalizeProfile(file)
 }
 
-// "Dev" -> "Dev 2" when the name is taken.
-export function uniqueName(name: string, taken: readonly string[]): string {
-  const used = new Set(taken.map((n) => n.toLowerCase()))
-  if (!used.has(name.toLowerCase())) return name
-  for (let n = 2; ; n++) if (!used.has(`${name} ${n}`.toLowerCase())) return `${name} ${n}`
-}
-
 // Black or white, whichever reads better on the color.
 export function readableOn(hex: string): '#ffffff' | '#111318' {
   const [r, g, b] = [1, 3, 5]
@@ -197,13 +191,6 @@ export const deepen = (hex: string): string =>
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 const color = (v: unknown, fallback: string): string => (isHex(v) ? v.toLowerCase() : fallback)
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
-const text = (v: unknown, max: number): string =>
-  typeof v === 'string'
-    ? v
-        .replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ')
-        .trim()
-        .slice(0, max)
-    : ''
 
 function int<T extends number | null>(v: unknown, min: number, max: number, fallback: T): number | T {
   return Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : fallback

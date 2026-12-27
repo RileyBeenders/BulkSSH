@@ -4,11 +4,11 @@ import {
   DEFAULT_PROFILE_ID,
   MAX_PROFILES,
   normalizeProfile,
-  uniqueName,
   type ProfileState,
   type SavedProfile,
   type UiProfile
 } from '@shared/profile'
+import { uniqueName } from '@shared/names'
 import { readJsonFile, writeJsonFile } from './jsonFile'
 
 interface ProfileFile {

@@ -1,7 +1,11 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { MAX_COMMAND_LENGTH } from '@shared/session'
+import type { BarMemory } from '../tabView'
 
 interface Props {
+  // Kept by the caller while another tab is shown. Commands can contain
+  // secrets, so this is never written to disk.
+  memory: BarMemory
   // Shown even if the profile hides the bar.
   forced: boolean
   mirrorOn: boolean
@@ -19,19 +23,21 @@ interface Props {
 const MAX_HISTORY = 100
 
 export function BroadcastBar(props: Props): React.JSX.Element {
-  const [command, setCommand] = useState('')
-  // Commands run this session, newest last. Kept in memory only: commands
-  // can contain secrets, so they are never written to disk.
-  const history = useRef<string[]>([])
+  const { memory } = props
+  const [command, setCommandState] = useState(memory.command)
+  const setCommand = (text: string): void => {
+    memory.command = text
+    setCommandState(text)
+  }
   // Position while browsing history with Up/Down; history.length = the draft.
-  const [cursor, setCursor] = useState(0)
+  const [cursor, setCursor] = useState(memory.history.length)
   const draft = useRef('')
   const { mirrorOn, mirrorCount, targetCount } = props
 
   const submit = (e: FormEvent): void => {
     e.preventDefault()
     if (command.trim() === '' || targetCount === 0 || props.running) return
-    const h = history.current
+    const h = memory.history
     if (h[h.length - 1] !== command) h.push(command)
     if (h.length > MAX_HISTORY) h.shift()
     setCursor(h.length)
@@ -40,7 +46,7 @@ export function BroadcastBar(props: Props): React.JSX.Element {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-    const h = history.current
+    const h = memory.history
     if (h.length === 0) return
     e.preventDefault()
     const from = Math.min(cursor, h.length)
@@ -73,7 +79,7 @@ export function BroadcastBar(props: Props): React.JSX.Element {
           value={command}
           onChange={(e) => {
             setCommand(e.target.value)
-            setCursor(history.current.length)
+            setCursor(memory.history.length)
           }}
           onKeyDown={onKeyDown}
           maxLength={MAX_COMMAND_LENGTH}

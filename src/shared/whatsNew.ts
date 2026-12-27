@@ -10,6 +10,14 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.5.0',
+    changes: [
+      'Tabs: keep groups of devices apart, such as R&D, Servers and Misc. Each tab works like its own window, with its own terminals, connect buttons, ticks and mirroring.',
+      'Right-click a device and choose Move to for another tab or a new one. In Edit list you can move several at once.',
+      'Double-click a tab to rename it. Closing one keeps its devices. Ctrl+Tab goes to the next.'
+    ]
+  },
+  {
     version: '2.4.0',
     changes: [
       'Profiles change how BulkSSH looks and how you work with it: choose Default, Dev or Deployment with the new button next to Settings.',

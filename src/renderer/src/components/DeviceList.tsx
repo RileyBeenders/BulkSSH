@@ -20,11 +20,13 @@ interface Props {
   onDisconnect: (device: Device) => void
   onEdit: (device: Device) => void
   onDelete: (device: Device) => void
+  // Right-click, at a point in the window.
+  onMenu: (device: Device, x: number, y: number) => void
 }
 
 export function DeviceList(props: Props): React.JSX.Element {
   const { devices, activeId, openIds, checked, statusOf, selecting, selected } = props
-  if (devices.length === 0) return <p className="muted">No devices yet.</p>
+  if (devices.length === 0) return <p className="muted">No devices in this tab yet.</p>
 
   return (
     <ul className="device-list">
@@ -43,6 +45,13 @@ export function DeviceList(props: Props): React.JSX.Element {
             key={d.id}
             className={classes || undefined}
             onClick={() => (selecting ? props.onToggleSelected(d) : props.onSelect(d))}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              // The menu key on the keyboard has no position: open at the row.
+              const row = e.currentTarget.getBoundingClientRect()
+              if (e.clientX === 0 && e.clientY === 0) props.onMenu(d, row.left + 40, row.bottom)
+              else props.onMenu(d, e.clientX, e.clientY)
+            }}
           >
             {selecting ? (
               <input

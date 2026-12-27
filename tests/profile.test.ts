@@ -8,9 +8,9 @@ import {
   normalizeProfile,
   parseProfile,
   readableOn,
-  serializeProfile,
-  uniqueName
+  serializeProfile
 } from '@shared/profile'
+import { uniqueName } from '@shared/names'
 import { BUILT_IN_SCHEMES } from '@shared/terminalSchemes'
 import { ProfileStore } from '../src/main/profileStore'
 

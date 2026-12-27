@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Device, DeviceInput } from '@shared/device'
 import type { TerminalTheme } from '@shared/terminalTheme'
 import type { Appearance, ProfileState, UiProfile } from '@shared/profile'
+import type { TabState } from '@shared/tabs'
 import type { Settings } from '@shared/settings'
 import type { UpdateState } from '@shared/update'
 import type { ReleaseNotes } from '@shared/whatsNew'
@@ -86,6 +87,17 @@ const api = {
     remove: (id: string): Promise<void> => ipcRenderer.invoke('devices:delete', id),
     removeMany: (ids: string[]): Promise<void> => ipcRenderer.invoke('devices:deleteMany', ids),
     pickKeyFile: (): Promise<string | null> => ipcRenderer.invoke('devices:pickKeyFile')
+  },
+
+  // Tabs and which devices are in them. Every change answers with the new state.
+  tabs: {
+    get: (): Promise<TabState> => ipcRenderer.invoke('tabs:get'),
+    // The new tab is the last one; the given devices move into it.
+    create: (name: string, deviceIds: string[]): Promise<TabState> => ipcRenderer.invoke('tabs:create', name, deviceIds),
+    rename: (id: string, name: string): Promise<TabState> => ipcRenderer.invoke('tabs:rename', id, name),
+    // Its devices go back to the first tab.
+    close: (id: string): Promise<TabState> => ipcRenderer.invoke('tabs:close', id),
+    move: (deviceIds: string[], tabId: string): Promise<TabState> => ipcRenderer.invoke('tabs:move', deviceIds, tabId)
   },
 
   session: {
