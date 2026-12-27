@@ -7,6 +7,7 @@ import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
 import { KnownHosts } from './knownHosts'
+import { ProfileStore } from './profileStore'
 import { RELEASES_PAGE } from './releases'
 import { SessionManager } from './sessionManager'
 import { SettingsStore } from './settingsStore'
@@ -16,11 +17,12 @@ import { takeWhatsNew } from './whatsNew'
 import type { HostKeyCheck } from './knownHosts'
 import type { HostKeyInfo } from './transport/types'
 import { tagOfVersion } from '@shared/version'
+import type { Appearance, UiProfile } from '@shared/profile'
 import type { ReleaseNotes } from '@shared/whatsNew'
 
 let sessions: SessionManager | null = null
 
-function createWindow(): BrowserWindow {
+function createWindow(profile: UiProfile): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -28,7 +30,7 @@ function createWindow(): BrowserWindow {
     minHeight: 500,
     title: 'BulkSSH',
     // The page's background, so a slow first paint doesn't flash.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1115' : '#f4f5f8',
+    backgroundColor: (nativeTheme.shouldUseDarkColors ? profile.dark : profile.light).background,
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -133,8 +135,14 @@ app.whenReady().then(() => {
   )
   electronSession.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
 
-  const win = createWindow()
   const userData = app.getPath('userData')
+  const profiles = new ProfileStore(join(userData, 'profiles.json'))
+  // Also decides the title bar, native dialogs and prefers-color-scheme.
+  const setAppearance = (appearance: Appearance): void => {
+    nativeTheme.themeSource = appearance
+  }
+  setAppearance(profiles.active().appearance)
+  const win = createWindow(profiles.active())
   const appState = new AppStateStore(join(userData, 'app-state.json'))
   const whatsNew = whatsNewOnStart(userData, appState)
   const devices = new DeviceStore(join(userData, 'devices.json'))
@@ -172,7 +180,7 @@ app.whenReady().then(() => {
   })
   const terminalTheme = () => readConsoleTheme(nativeTheme.shouldUseDarkColors)
   nativeTheme.on('updated', () => void terminalTheme().then((theme) => send('theme:terminalChanged', theme)))
-  registerIpc({ win, devices, sessions, settings, credentials, updater, terminalTheme, whatsNew })
+  registerIpc({ win, devices, sessions, settings, credentials, updater, terminalTheme, profiles, setAppearance, whatsNew })
   if (settings.get().askUpdatesOnStart) void updater.check(true)
 })
 

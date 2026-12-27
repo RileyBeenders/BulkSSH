@@ -1,12 +1,14 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { DeviceAuth, DeviceInput, LoginSecrets } from '@shared/device'
 import { MAX_COMMAND_LENGTH, type ConnectRequest } from '@shared/session'
+import { MAX_PROFILE_BYTES, parseProfile, serializeProfile, type Appearance } from '@shared/profile'
 import type { TerminalTheme } from '@shared/terminalTheme'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
+import type { ProfileStore } from './profileStore'
 import type { SessionManager } from './sessionManager'
 import type { SettingsStore } from './settingsStore'
 import type { Updater } from './updater'
@@ -20,6 +22,8 @@ export interface IpcDeps {
   credentials: CredentialStore
   updater: Updater
   terminalTheme: () => Promise<TerminalTheme>
+  profiles: ProfileStore
+  setAppearance: (appearance: Appearance) => void
   // Notes to show once after an update; empty on every other start.
   whatsNew: ReleaseNotes[]
 }
@@ -55,6 +59,51 @@ export function registerIpc(deps: IpcDeps): void {
   handle('update:install', (version: unknown) => updater.install(requireString(version, 'version')))
 
   handle('theme:terminal', () => deps.terminalTheme())
+
+  const { profiles, setAppearance } = deps
+  const profileState = () => {
+    setAppearance(profiles.active().appearance)
+    return profiles.state()
+  }
+  handle('profiles:get', () => profiles.state())
+  handle('profiles:select', (id: unknown) => {
+    profiles.select(requireString(id, 'profile'))
+    return profileState()
+  })
+  handle('profiles:save', (input: unknown, id: unknown) => {
+    profiles.save(input, id === undefined ? undefined : requireString(id, 'profile'))
+    return profileState()
+  })
+  handle('profiles:delete', (id: unknown) => {
+    profiles.delete(requireString(id, 'profile'))
+    return profileState()
+  })
+  handle('profiles:previewAppearance', (v: unknown) =>
+    setAppearance(v === 'light' || v === 'dark' || v === 'system' ? v : profiles.active().appearance)
+  )
+  handle('profiles:import', async () => {
+    const { filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Import profile',
+      properties: ['openFile'],
+      filters: PROFILE_FILES
+    })
+    if (!filePaths[0]) return null
+    if ((await stat(filePaths[0])).size > MAX_PROFILE_BYTES) throw new Error('This file is not a BulkSSH profile')
+    profiles.save(parseProfile(await readFile(filePaths[0], 'utf8')))
+    return profileState()
+  })
+  handle('profiles:export', async (id: unknown) => {
+    const profile = profiles.get(requireString(id, 'profile'))
+    if (!profile) throw new Error('Profile not found')
+    const { filePath } = await dialog.showSaveDialog(win, {
+      title: 'Export profile',
+      defaultPath: `${safeFileName(profile.name) || 'profile'}.bulkssh.json`,
+      filters: PROFILE_FILES
+    })
+    if (!filePath) return false
+    await writeFile(filePath, serializeProfile(profile), 'utf8')
+    return true
+  })
 
   handle('settings:get', () => settings.get())
   handle('settings:save', (input: unknown) => {
@@ -99,7 +148,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (typeof name !== 'string' || typeof text !== 'string' || text.length > MAX_EXPORT_CHARS) {
       throw new Error('Invalid export')
     }
-    const safeName = basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'bulkssh-output.txt'
+    const safeName = safeFileName(name) || 'bulkssh-output.txt'
     const result = await dialog.showSaveDialog(win, {
       title: 'Export output',
       defaultPath: safeName,
@@ -144,6 +193,10 @@ export function registerIpc(deps: IpcDeps): void {
     sessions.resize(id, cols, rows)
   })
 }
+
+const PROFILE_FILES = [{ name: 'BulkSSH profile', extensions: ['json'] }]
+
+const safeFileName = (name: string): string => basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
 
 function parseConnect(req: unknown): ConnectRequest {
   if (typeof req !== 'object' || req === null) throw new Error('Invalid connect request')

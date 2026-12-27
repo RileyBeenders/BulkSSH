@@ -10,7 +10,7 @@ import {
   type ServerSecret
 } from '@shared/device'
 import { formatHost, parseHostList, planDevices } from '@shared/hosts'
-import { bridge } from '../bridge'
+import { bridge, errorMessage } from '../bridge'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
 
@@ -229,10 +229,4 @@ export function DeviceForm(props: Props): React.JSX.Element {
       </form>
     </Modal>
   )
-}
-
-function errorMessage(err: unknown): string {
-  // Electron prefixes errors thrown in ipcMain handlers; keep only the message.
-  const msg = err instanceof Error ? err.message : String(err)
-  return msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 }

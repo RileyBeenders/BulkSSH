@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dangerReasons, LineTracker } from '@shared/danger'
 import {
   allExtras,
@@ -12,6 +12,7 @@ import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings'
+import type { ProfileState, SavedProfile, UiProfile } from '@shared/profile'
 import type { UpdateState } from '@shared/update'
 import { displayVersion } from '@shared/version'
 import type { ReleaseNotes } from '@shared/whatsNew'
@@ -25,11 +26,14 @@ import { DeviceForm, type DeviceFormResult } from './components/DeviceForm'
 import { DeviceList } from './components/DeviceList'
 import { Icon } from './components/Icon'
 import { Pager } from './components/Pager'
+import { ProfileEditor } from './components/ProfileEditor'
+import { ProfilesDialog } from './components/ProfilesDialog'
 import { SecretPrompt } from './components/SecretPrompt'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Tile } from './components/Tile'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { WhatsNew } from './components/WhatsNew'
+import { applyProfile } from './profileStyle'
 import {
   bufferText,
   disposeTerminal,
@@ -55,9 +59,17 @@ interface PromptEntry {
 
 let promptKey = 0
 
-export function App(): React.JSX.Element {
+export function App({ initialProfiles }: { initialProfiles: ProfileState }): React.JSX.Element {
   const [version, setVersion] = useState('')
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [profiles, setProfiles] = useState(initialProfiles)
+  const [showProfiles, setShowProfiles] = useState(false)
+  // The profile being edited, and its unsaved changes shown as a preview.
+  const [customizing, setCustomizing] = useState<SavedProfile | null>(null)
+  const [draft, setDraft] = useState<UiProfile | null>(null)
+  const look: UiProfile = draft ?? profiles.profiles.find((p) => p.id === profiles.activeId) ?? profiles.profiles[0]
+  // The list shown or hidden by hand, until the profile changes.
+  const [listShown, setListShown] = useState<boolean | null>(null)
   const [devices, setDevices] = useState<Device[]>([])
   const [statuses, setStatuses] = useState<Record<string, SessionStatusEvent>>({})
   // Devices with a tile in the grid. Tiles stay after a disconnect until closed.
@@ -131,8 +143,16 @@ export function App(): React.JSX.Element {
     return bridge.terminalTheme.onChange(applyTerminalTheme)
   }, [])
 
+  useLayoutEffect(() => applyProfile(look), [look])
+  useEffect(() => setListShown(null), [look.layout.sidebar])
+  const { appearance } = look
+  useEffect(() => {
+    if (draft) void bridge?.profiles.previewAppearance(appearance)
+  }, [draft === null, appearance])
+  const showList = listShown ?? look.layout.sidebar !== 'hidden'
+
   // Grid paging. Open tiles are ordered by device number, not by open order.
-  const { pageSize } = settings
+  const pageSize = look.layout.pageSize ?? settings.pageSize
   const openSet = new Set(openIds)
   const openDevices = devices.filter((d) => openSet.has(d.id))
   const pages = pageCount(openDevices.length, pageSize)
@@ -149,6 +169,8 @@ export function App(): React.JSX.Element {
   const otherModalOpen =
     editing !== null ||
     showSettings ||
+    showProfiles ||
+    customizing !== null ||
     prompts.length > 0 ||
     confirmation !== null ||
     confirmDelete ||
@@ -519,9 +541,21 @@ export function App(): React.JSX.Element {
     />
   )
 
+  const listToggle = (
+    <button
+      className="list-toggle"
+      onClick={() => setListShown(!showList)}
+      aria-pressed={showList}
+      title={showList ? 'Hide the device list' : 'Show the device list'}
+      aria-label="Device list"
+    >
+      <Icon name="sidebar" />
+    </button>
+  )
+
   return (
-    <div className="shell">
-      <aside className="devices">
+    <div className="shell" data-list={showList ? (look.layout.sidebar === 'right' ? 'right' : 'left') : 'hidden'}>
+      <aside className="devices" hidden={!showList}>
         {selecting ? (
           <>
             <div className="devices-header">
@@ -616,6 +650,9 @@ export function App(): React.JSX.Element {
               >
                 Edit list
               </button>
+              <button onClick={() => setShowProfiles(true)} title="Profiles: how BulkSSH looks" aria-label="Profiles">
+                <Icon name="sliders" />
+              </button>
               <button onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">
                 <Icon name="settings" />
               </button>
@@ -628,6 +665,7 @@ export function App(): React.JSX.Element {
         {focusDevice ? (
           <>
             <div className="toolbar">
+              {listToggle}
               <button onClick={exitFocus} title="Back to the grid (Ctrl+Shift+F)">
                 <Icon name="left" /> Grid
               </button>
@@ -643,6 +681,7 @@ export function App(): React.JSX.Element {
         ) : (
           <>
             <div className="toolbar">
+              {listToggle}
               <Pager page={currentPage} pages={pages} onPage={goToPage} />
               <span className="grow" />
               <span className="muted">
@@ -670,6 +709,8 @@ export function App(): React.JSX.Element {
           <BroadcastResults run={broadcast} onClose={() => setBroadcast(null)} onExport={() => void exportBroadcast(broadcast)} />
         )}
         <BroadcastBar
+          // Never out of sight while keystrokes go to several devices.
+          forced={mirrorOn}
           mirrorOn={mirrorOn}
           onToggleMirror={() => setMirrorOn((on) => !on)}
           driverName={driver?.name ?? null}
@@ -717,12 +758,39 @@ export function App(): React.JSX.Element {
           settings={settings}
           version={version}
           liveCount={liveCount}
+          profilePageSize={look.layout.pageSize}
           onClose={() => setShowSettings(false)}
           onChanged={setSettings}
           onSaved={(s) => {
             setSettings(s)
             setShowSettings(false)
             if (activeId && openSet.has(activeId)) setRevealId(activeId)
+          }}
+        />
+      )}
+      {showProfiles && (
+        <ProfilesDialog
+          state={profiles}
+          onChange={setProfiles}
+          onCustomize={(p) => {
+            setShowProfiles(false)
+            setCustomizing(p)
+          }}
+          onClose={() => setShowProfiles(false)}
+        />
+      )}
+      {customizing && (
+        <ProfileEditor
+          profile={customizing}
+          settingsPageSize={settings.pageSize}
+          onPreview={(next) => {
+            setDraft(next)
+            if (!next) void bridge?.profiles.previewAppearance(null)
+          }}
+          onSaved={setProfiles}
+          onClose={() => {
+            setDraft(null)
+            setCustomizing(null)
           }}
         />
       )}
@@ -782,7 +850,7 @@ function writeStatusLine(device: Device | undefined, event: SessionStatusEvent):
   const target = `${device.username}@${device.host}:${device.port}`
   switch (event.status) {
     case 'connecting':
-      term.write(`\x1b[90mConnecting to ${target}…\x1b[0m\r\n`)
+      term.write(`\x1b[2mConnecting to ${target}…\x1b[0m\r\n`)
       break
     case 'error':
       term.write(`\x1b[31m${event.message ?? 'Connection failed'}\x1b[0m\r\n`)
@@ -791,7 +859,7 @@ function writeStatusLine(device: Device | undefined, event: SessionStatusEvent):
       term.write(`\r\n\x1b[33m${event.message ?? 'Reconnecting…'}\x1b[0m\r\n`)
       break
     case 'closed':
-      term.write(`\r\n\x1b[90m[Disconnected${event.message ? `: ${event.message}` : ''}]\x1b[0m\r\n`)
+      term.write(`\r\n\x1b[2m[Disconnected${event.message ? `: ${event.message}` : ''}]\x1b[0m\r\n`)
       break
   }
 }

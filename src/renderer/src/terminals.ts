@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal, type ITerminalOptions } from '@xterm/xterm'
-import { DEFAULT_TERMINAL_THEME, type TerminalTheme } from '@shared/terminalTheme'
+import type { UiProfile } from '@shared/profile'
+import { DEFAULT_TERMINAL_THEME, fontStack, type TerminalTheme } from '@shared/terminalTheme'
 import { clipboardAction, isAppShortcut } from '@shared/keys'
 import { bridge } from './bridge'
 
@@ -41,6 +42,9 @@ function pasteInto(term: Terminal): void {
   })
 }
 
+// The PC's Command Prompt theme, and what the UI profile sets on top of it.
+let systemTheme = DEFAULT_TERMINAL_THEME
+let profile: { terminal: UiProfile['terminal']; interaction: UiProfile['interaction'] } | null = null
 let look = lookOf(DEFAULT_TERMINAL_THEME)
 
 function lookOf(theme: TerminalTheme): ITerminalOptions {
@@ -61,9 +65,26 @@ function lookOf(theme: TerminalTheme): ITerminalOptions {
   }
 }
 
-// Restyles every open terminal, and the ones opened later.
 export function applyTerminalTheme(theme: TerminalTheme): void {
-  look = lookOf(theme)
+  systemTheme = theme
+  restyle()
+}
+
+export function applyTerminalOptions(terminal: UiProfile['terminal'], interaction: UiProfile['interaction']): void {
+  profile = { terminal, interaction }
+  restyle()
+}
+
+// Restyles every open terminal, and the ones opened later.
+function restyle(): void {
+  const own = profile?.terminal
+  const theme: TerminalTheme = {
+    ...systemTheme,
+    ...own?.colors,
+    ...(own?.font && { fontFamily: fontStack(own.font) }),
+    ...(own?.cursor && { cursorStyle: own.cursor })
+  }
+  look = { ...lookOf(theme), fontSize: own?.fontSize ?? 13, cursorBlink: own?.cursorBlink ?? true }
   document.documentElement.style.setProperty('--term-bg', theme.background)
   document.documentElement.style.setProperty('--term-fg', theme.foreground)
   for (const e of entries.values()) {
@@ -134,8 +155,6 @@ function entry(deviceId: string): Entry {
   let e = entries.get(deviceId)
   if (!e) {
     const term = new Terminal({
-      cursorBlink: true,
-      fontSize: 13,
       scrollback: 5000,
       ...look
     })
@@ -161,8 +180,15 @@ function entry(deviceId: string): Entry {
     // Right-click: copy the selection if there is one, otherwise paste.
     el.addEventListener('contextmenu', (ev) => {
       ev.preventDefault()
+      if (profile?.interaction.rightClick === 'nothing') return
       if (term.hasSelection()) copySelection(term)
       else pasteInto(term)
+    })
+    // Once the mouse is released, so a drag copies once and stays selected.
+    el.addEventListener('mouseup', (ev) => {
+      if (ev.button !== 0 || !profile?.interaction.copyOnSelect) return
+      const text = term.getSelection()
+      if (text) void navigator.clipboard.writeText(text)
     })
     e = { term, fit, el, opened: false }
     entries.set(deviceId, e)

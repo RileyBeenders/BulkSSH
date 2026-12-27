@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Device, DeviceInput } from '@shared/device'
 import type { TerminalTheme } from '@shared/terminalTheme'
+import type { Appearance, ProfileState, UiProfile } from '@shared/profile'
 import type { Settings } from '@shared/settings'
 import type { UpdateState } from '@shared/update'
 import type { ReleaseNotes } from '@shared/whatsNew'
@@ -46,6 +47,21 @@ const api = {
   terminalTheme: {
     get: (): Promise<TerminalTheme> => ipcRenderer.invoke('theme:terminal'),
     onChange: (listener: (theme: TerminalTheme) => void) => subscribe('theme:terminalChanged', listener)
+  },
+
+  // UI profiles. Every change answers with the new state.
+  profiles: {
+    get: (): Promise<ProfileState> => ipcRenderer.invoke('profiles:get'),
+    select: (id: string): Promise<ProfileState> => ipcRenderer.invoke('profiles:select', id),
+    // Without an id the profile is added as a new one. It becomes the active one.
+    save: (profile: UiProfile, id?: string): Promise<ProfileState> => ipcRenderer.invoke('profiles:save', profile, id),
+    remove: (id: string): Promise<ProfileState> => ipcRenderer.invoke('profiles:delete', id),
+    // Light or dark while editing; null goes back to the active profile's.
+    previewAppearance: (appearance: Appearance | null): Promise<void> =>
+      ipcRenderer.invoke('profiles:previewAppearance', appearance),
+    // Both show a native file dialog; null or false if it was cancelled.
+    import: (): Promise<ProfileState | null> => ipcRenderer.invoke('profiles:import'),
+    export: (id: string): Promise<boolean> => ipcRenderer.invoke('profiles:export', id)
   },
 
   settings: {
