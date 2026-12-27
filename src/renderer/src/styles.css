@@ -848,6 +848,15 @@ button.danger-button {
   margin: 0;
 }
 
+.login-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 .form legend {
   font-size: 13px;
   color: var(--muted);

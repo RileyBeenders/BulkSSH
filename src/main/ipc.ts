@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
-import type { DeviceInput } from '@shared/device'
+import type { DeviceAuth, DeviceInput, LoginSecrets } from '@shared/device'
 import { MAX_COMMAND_LENGTH, type ConnectRequest } from '@shared/session'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import type { CredentialStore } from './credentialStore'
@@ -61,7 +61,13 @@ export function registerIpc({ win, devices, sessions, settings, credentials, upd
   })
 
   handle('devices:list', () => devices.list())
-  handle('devices:save', (input: DeviceInput) => devices.save(input))
+  handle('devices:save', (input: DeviceInput) => {
+    const before = typeof input?.id === 'string' ? devices.get(input.id) : undefined
+    const saved = devices.save(input)
+    // A saved password must never be used as a key passphrase or the other way round.
+    if (before && loginIdentity(before.auth) !== loginIdentity(saved.auth)) credentials.delete(saved.id)
+    return saved
+  })
   handle('devices:delete', (id: unknown) => {
     const deviceId = requireString(id, 'id')
     sessions.close(deviceId)
@@ -137,16 +143,30 @@ export function registerIpc({ win, devices, sessions, settings, credentials, upd
 function parseConnect(req: unknown): ConnectRequest {
   if (typeof req !== 'object' || req === null) throw new Error('Invalid connect request')
   const r = req as Record<string, unknown>
-  if (r.secret !== undefined && typeof r.secret !== 'string') throw new Error('Invalid secret')
   if (r.remember !== undefined && typeof r.remember !== 'boolean') throw new Error('Invalid remember flag')
   return {
     deviceId: requireString(r.deviceId, 'deviceId'),
-    secret: r.secret as string | undefined,
+    secrets: parseSecrets(r.secrets),
     remember: r.remember as boolean | undefined,
     cols: isDimension(r.cols) ? r.cols : 80,
     rows: isDimension(r.rows) ? r.rows : 24
   }
 }
+
+function parseSecrets(v: unknown): LoginSecrets | undefined {
+  if (v === undefined) return undefined
+  if (typeof v !== 'object' || v === null) throw new Error('Invalid secrets')
+  const secrets: LoginSecrets = {}
+  for (const kind of ['keyPassphrase', 'password', 'passphrase'] as const) {
+    const secret = (v as Record<string, unknown>)[kind]
+    if (secret === undefined) continue
+    if (typeof secret !== 'string') throw new Error('Invalid secrets')
+    secrets[kind] = secret
+  }
+  return secrets
+}
+
+const loginIdentity = (auth: DeviceAuth): string => (auth.type === 'key' ? `key:${auth.keyPath}` : 'password')
 
 function requireString(v: unknown, name: string): string {
   if (typeof v !== 'string' || v === '') throw new Error(`Invalid ${name}`)

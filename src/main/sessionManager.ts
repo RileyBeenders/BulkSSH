@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { utils } from 'ssh2'
-import type { Device } from '@shared/device'
+import { mainSecret, type Device, type LoginSecrets, type ServerSecret } from '@shared/device'
 import {
   MAX_EXEC_OUTPUT_BYTES,
   type ConnectRequest,
@@ -14,7 +14,8 @@ import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
 import type { HostKeyCheck, KnownHosts } from './knownHosts'
 import { SshTransport } from './transport/sshTransport'
-import type { HostKeyInfo, HostKeyVerifier, Transport } from './transport/types'
+import type { LoginCredentials } from './transport/sshLogin'
+import { LoginFailed, type HostKeyInfo, type HostKeyVerifier, type Transport } from './transport/types'
 
 export interface SessionManagerDeps {
   devices: DeviceStore
@@ -29,16 +30,10 @@ export interface SessionManagerDeps {
   autoReconnect?: () => boolean
   // Waits before each retry; the length is the number of attempts.
   reconnectDelaysMs?: number[]
-  createTransport?: (device: Device, creds: Credentials, req: ConnectRequest, verify: HostKeyVerifier) => Transport
+  createTransport?: (device: Device, creds: LoginCredentials, req: ConnectRequest, verify: HostKeyVerifier) => Transport
 }
 
 const DEFAULT_RECONNECT_DELAYS_MS = [2000, 5000, 10000, 20000, 30000]
-
-export interface Credentials {
-  password?: string
-  privateKey?: Buffer
-  passphrase?: string
-}
 
 interface Session {
   transport: Transport
@@ -46,7 +41,7 @@ interface Session {
   closeRequested: boolean
   // What the last successful login used, kept in memory only so a dropped
   // connection can be re-established without asking again.
-  login: { secret?: string; cols: number; rows: number }
+  login: { secrets?: LoginSecrets; cols: number; rows: number }
 }
 
 interface PendingReconnect {
@@ -83,18 +78,19 @@ export class SessionManager {
 
     this.setStatus(device.id, 'connecting')
 
-    // An explicit secret wins; otherwise use a saved one if there is one.
-    const saved = req.secret === undefined ? this.deps.credentials?.get(device.id) : undefined
-    const secret = req.secret ?? saved
+    // Explicit secrets win; otherwise use saved ones if there are any.
+    const main = mainSecret(device.auth)
+    const saved = req.secrets === undefined ? this.deps.credentials?.get(device.id, main) : undefined
+    const secrets = req.secrets ?? saved
 
-    let creds: Credentials
+    let creds: LoginCredentials
     try {
-      creds = await this.credentialsFor(device, secret)
+      creds = await this.credentialsFor(device, secrets ?? {})
     } catch (err) {
-      return this.failLogin(device, err, saved !== undefined)
+      return this.failLogin(device, err, saved)
     }
 
-    const login = { secret, cols: req.cols, rows: req.rows }
+    const login = { secrets, cols: req.cols, rows: req.rows }
     const transport = this.createTransport(device, creds, req, (info) => this.verifyHostKey(info))
     const session: Session = { transport, status: 'connecting', closeRequested: false, login }
     this.sessions.set(device.id, session)
@@ -118,13 +114,14 @@ export class SessionManager {
         this.setStatus(device.id, 'closed')
         return { ok: false, message: 'Cancelled' }
       }
-      const authFailed = (err as Error).message === 'Authentication failed'
-      if (authFailed) return this.failLogin(device, err, saved !== undefined, device.auth.type === 'password')
-      return this.fail(device.id, err)
+      if (!(err instanceof LoginFailed)) return this.fail(device.id, err)
+      // Something more is needed; what was sent so far wasn't refused, so keep it.
+      if (err.wants) return this.fail(device.id, err, true, err.wants)
+      return this.failLogin(device, err, saved, err.secretRejected)
     }
 
     session.status = 'connected'
-    if (req.remember === true && req.secret !== undefined) this.deps.credentials?.set(device.id, req.secret)
+    if (req.remember === true && req.secrets !== undefined) this.deps.credentials?.set(device.id, req.secrets, main)
     else if (req.remember === false) this.deps.credentials?.delete(device.id)
     this.setStatus(device.id, 'connected', attempt > 0 ? `Reconnected after ${attempt} attempt${attempt === 1 ? '' : 's'}` : undefined)
     return { ok: true }
@@ -148,7 +145,7 @@ export class SessionManager {
     const timer = setTimeout(async () => {
       if (this.reconnects.get(deviceId)?.timer !== timer) return
       this.reconnects.delete(deviceId)
-      const result = await this.open({ deviceId, secret: login.secret, cols: login.cols, rows: login.rows }, attempt + 1)
+      const result = await this.open({ deviceId, secrets: login.secrets, cols: login.cols, rows: login.rows }, attempt + 1)
       if (result.ok || this.reconnects.has(deviceId) || this.sessions.has(deviceId)) return
       if (result.needsSecret || result.message === 'Host key was not trusted' || result.message === 'Device not found') return
       this.scheduleReconnect(deviceId, login, attempt + 1, result.message)
@@ -224,10 +221,11 @@ export class SessionManager {
     for (const id of [...this.reconnects.keys(), ...this.sessions.keys()]) this.close(id)
   }
 
-  private async credentialsFor(device: Device, secret: string | undefined): Promise<Credentials> {
+  private async credentialsFor(device: Device, secrets: LoginSecrets): Promise<LoginCredentials> {
+    const { keyPassphrase, password, passphrase } = secrets
     if (device.auth.type === 'password') {
-      if (secret === undefined) throw new SecretNeeded('Password required')
-      return { password: secret }
+      if (password === undefined) throw new SecretNeeded('Password required')
+      return { password, passphrase }
     }
 
     let privateKey: Buffer
@@ -238,15 +236,15 @@ export class SessionManager {
     }
 
     const plain = utils.parseKey(privateKey)
-    if (!(plain instanceof Error)) return { privateKey }
+    if (!(plain instanceof Error)) return { privateKey, password, passphrase }
     if (!/passphrase|encrypt/i.test(plain.message)) {
       throw new Error(`Not a usable private key: ${plain.message}`)
     }
-    if (!secret) throw new SecretNeeded('This key needs a passphrase')
-    if (utils.parseKey(privateKey, secret) instanceof Error) {
+    if (!keyPassphrase) throw new SecretNeeded('This key needs a passphrase')
+    if (utils.parseKey(privateKey, keyPassphrase) instanceof Error) {
       throw new SecretNeeded('Wrong key passphrase')
     }
-    return { privateKey, passphrase: secret }
+    return { privateKey, keyPassphrase, password, passphrase }
   }
 
   private async verifyHostKey(info: HostKeyInfo): Promise<boolean> {
@@ -259,19 +257,22 @@ export class SessionManager {
 
   // A login problem: a missing or wrong password/passphrase. A saved secret
   // that no longer works is forgotten so the user is asked again.
-  private failLogin(device: Device, err: unknown, usedSaved: boolean, wrongSecret = false): ConnectResult {
-    if (usedSaved && (wrongSecret || err instanceof SecretNeeded)) {
+  private failLogin(device: Device, err: unknown, saved: LoginSecrets | undefined, wrongSecret = false): ConnectResult {
+    if (saved && (wrongSecret || err instanceof SecretNeeded)) {
       this.deps.credentials?.delete(device.id)
+      if (Object.keys(saved).length > 1) {
+        return this.fail(device.id, new SecretNeeded('The saved sign-in details were rejected; enter them again'))
+      }
       const what = device.auth.type === 'password' ? 'password' : 'key passphrase'
       return this.fail(device.id, new SecretNeeded(`The saved ${what} was rejected; enter it again`))
     }
     return this.fail(device.id, err, wrongSecret)
   }
 
-  private fail(deviceId: string, err: unknown, needsSecret = false): ConnectResult {
+  private fail(deviceId: string, err: unknown, needsSecret = false, wants?: ServerSecret): ConnectResult {
     const message = err instanceof Error ? err.message : String(err)
     this.setStatus(deviceId, 'error', message)
-    return { ok: false, message, needsSecret: needsSecret || err instanceof SecretNeeded }
+    return { ok: false, message, needsSecret: needsSecret || err instanceof SecretNeeded, ...(wants && { wants }) }
   }
 
   private setStatus(deviceId: string, status: SessionStatus, message?: string): void {
@@ -281,7 +282,7 @@ export class SessionManager {
 
 function createSshTransport(
   device: Device,
-  creds: Credentials,
+  creds: LoginCredentials,
   req: ConnectRequest,
   verifyHostKey: HostKeyVerifier
 ): Transport {

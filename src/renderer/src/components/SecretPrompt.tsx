@@ -1,56 +1,99 @@
 import { useState, type FormEvent } from 'react'
-import type { Device } from '@shared/device'
+import {
+  allExtras,
+  extraSecrets,
+  mainSecret,
+  possibleExtras,
+  type Device,
+  type LoginSecrets,
+  type SecretKind,
+  type ServerSecret
+} from '@shared/device'
 import { Modal } from './Modal'
 
 interface Props {
   device: Device
   message?: string
-  // Other devices waiting for a password; offers to reuse this one for them.
+  // Extras found out while signing in that aren't in the device's settings yet.
+  wants?: ServerSecret[]
+  // Other devices waiting for the same kind of login; offers to reuse this one for them.
   othersWaiting: number
   // Tick "Also use for the other devices" to start with.
   defaultUseForOthers?: boolean
-  // OS encryption is available, so the secret can be remembered.
+  // OS encryption is available, so the secrets can be remembered.
   canRemember: boolean
-  onSubmit: (secret: string, useForOthers: boolean, remember: boolean) => void
+  onSubmit: (secrets: LoginSecrets, useForOthers: boolean, remember: boolean) => void
   onClose: () => void
 }
 
-// Asks for a password or key passphrase. The value goes straight to the
-// connect call and is not kept anywhere in the UI state afterwards.
+const LABELS: Record<SecretKind, string> = {
+  keyPassphrase: 'Key passphrase',
+  password: 'Password',
+  passphrase: 'Passphrase'
+}
+
+// Asks for whatever the device needs to sign in: a password, a passphrase, the
+// key's passphrase, or several of them. The values go straight to the connect
+// call and are not kept anywhere in the UI state afterwards.
 export function SecretPrompt(props: Props): React.JSX.Element {
-  const { device, message, othersWaiting, defaultUseForOthers, canRemember, onSubmit, onClose } = props
-  const [secret, setSecret] = useState('')
+  const { device, message, wants, othersWaiting, defaultUseForOthers, canRemember, onSubmit, onClose } = props
+  const main = mainSecret(device.auth)
+  const known = extraSecrets(device.auth)
+  const [values, setValues] = useState<LoginSecrets>({})
+  const [extras, setExtras] = useState<ServerSecret[]>(allExtras(device.auth, wants ?? []))
   const [useForOthers, setUseForOthers] = useState(!!defaultUseForOthers)
   const [remember, setRemember] = useState(false)
-  const isKey = device.auth.type === 'key'
+  const fields: SecretKind[] = [main, ...possibleExtras(device.auth).filter((s) => extras.includes(s))]
+  const optional = possibleExtras(device.auth).filter((s) => !known.includes(s))
 
   const submit = (e: FormEvent): void => {
     e.preventDefault()
-    onSubmit(secret, useForOthers, remember)
+    const secrets: LoginSecrets = {}
+    for (const kind of fields) {
+      const value = values[kind] ?? ''
+      // Only a password login may really have an empty secret.
+      if (value !== '' || (kind === main && main === 'password')) secrets[kind] = value
+    }
+    onSubmit(secrets, useForOthers, remember)
   }
 
   return (
-    <Modal title={isKey ? 'Key passphrase' : 'Password'} onClose={onClose}>
+    <Modal title="Sign in" onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <p className="muted">
-          {isKey ? 'Passphrase for the key used by ' : 'Password for '}
+          Sign in to{' '}
           <strong>
             {device.username}@{device.host}
           </strong>{' '}
           ({device.name})
         </p>
         {message && <p className="errors">{message}</p>}
-        <input
-          type="password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          aria-label={isKey ? 'Passphrase' : 'Password'}
-          autoFocus
-        />
-        {!isKey && othersWaiting > 0 && (
+        {fields.map((kind, i) => (
+          <label key={kind}>
+            {LABELS[kind]}
+            <input
+              type="password"
+              value={values[kind] ?? ''}
+              onChange={(e) => setValues((v) => ({ ...v, [kind]: e.target.value }))}
+              placeholder={kind === 'keyPassphrase' && fields.length > 1 ? 'Leave empty if the key has none' : undefined}
+              autoFocus={i === 0}
+            />
+          </label>
+        ))}
+        {optional.map((kind) => (
+          <label key={kind} className="inline">
+            <input
+              type="checkbox"
+              checked={extras.includes(kind)}
+              onChange={(e) => setExtras((x) => (e.target.checked ? [...x, kind] : x.filter((k) => k !== kind)))}
+            />
+            This server also asks for a {kind}
+          </label>
+        ))}
+        {othersWaiting > 0 && (
           <label className="inline">
             <input type="checkbox" checked={useForOthers} onChange={(e) => setUseForOthers(e.target.checked)} />
-            Also use for the other {othersWaiting} device{othersWaiting === 1 ? '' : 's'} waiting for a password
+            Also use for the other {othersWaiting === 1 ? 'device' : `${othersWaiting} devices`} waiting for the same login
           </label>
         )}
         <label className="inline" title={canRemember ? undefined : 'Secure storage is not available on this system'}>

@@ -5,6 +5,7 @@
 A Windows app for working with many SSH devices at once: servers, Raspberry Pis, routers and switches.
 
 - **Add many devices in one go:** type `10.0.0.5, 10.0.0.6:2222, switch.local`, enter the username once, and connect them all with one password.
+- **Any mix of logins:** password, key file, passphrase, or several together for servers that ask for more than one.
 - **Grid of live terminals**, paged when there are more devices than fit on screen, plus a full-size **focus view** for vim, top and the like.
 - **Mirror keystrokes:** typing in one terminal also types into every device you've ticked.
 - **Broadcast a command** to ticked devices and see each one's output and exit code.
@@ -25,7 +26,7 @@ Versions `2.A.X` add one feature at a time (`A` is the feature, `X` its revision
 
 ## Quick start
 
-1. **+ Add**: enter one or more addresses (add `:port` if it isn't 22), a username, and password or key login.
+1. **+ Add**: enter one or more addresses (add `:port` if it isn't 22), a username, and password or key login. Tick **The server also asks for…** if it needs more than one.
 2. Devices connect straight away and appear as tiles. **Connect all** and **Disconnect all** sit at the top of the device list.
 3. Tick devices in the list to choose which ones get **Mirror** keystrokes and **Run on N** broadcasts (the bottom bar).
 4. **Edit list** (bottom left) selects several devices to delete at once. **⚙** opens settings.
