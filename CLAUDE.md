@@ -48,7 +48,8 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - `src/renderer/src/`: React UI
   - `App.tsx`: state for devices, open tiles, paging, the active tile, focus view, the password-prompt queue, the checked ("send to") set, mirror mode and the current broadcast; installs the mirror input handler; all app shortcuts go through `handleShortcut`
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
-  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `CreatorWelcome`, `Modal`, `TerminalView`
+  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `CreatorTransition`, `Modal`, `TerminalView`
+  - `creator/`: the creator theme's fog: `front.ts` (the moving edge and its masks, pure), `scene.ts` (what is drawn on the canvas, and the timing), `textPatches.ts` (finds the text to scramble)
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
 - `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`, `creator.ts`, `tabs.ts`, `names.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
@@ -126,10 +127,13 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 
 ## Creator theme
 
-- A hidden look for the app's maker: **Ctrl+Alt+Shift+1** turns it on with a typed greeting (`CreatorWelcome`), **Ctrl+Alt+Shift+0** goes back. Like other shortcuts it waits for dialogs to close. Keep it out of the README and What's new.
+- A hidden look for the app's maker: **Ctrl+Alt+Shift+1** turns it on, **Ctrl+Alt+Shift+0** goes back. Like other shortcuts it waits for dialogs to close. Keep it out of the README and What's new.
 - `creatorLook` in `src/shared/creator.ts` puts its colors and font over the profile in use; layout, mouse options and terminal text size stay the user's. It lives in `App.tsx` state only: it must never be saved, listed or exported, and never change a setting. Choosing or customizing a profile ends it.
 - Its few extra styles are under `[data-creator]` in `styles.css`, after `.claude/design/welcome-rb-design.md`. The sticker colors only decorate.
-- A key pressed during the greeting ends it and is kept from the terminals, since they can't be seen.
+- `CreatorTransition` plays the way in and out: the app dims, a message decrypts, and a thin fog of code changes the look along its edge (left to right in 3.5 s; closing in on the middle in 5 s). It is a view transition: a picture of the old look and the live new one, both masked along the edge that `front.ts` describes. Keep the masks and the fog on that one edge.
+- The fog only paints over the page. Never change page or terminal text to scramble it.
+- A key or click ends it at once on the look it was heading for, and is kept from the terminals. The other shortcut goes straight back. With reduced motion only the message shows.
+- During a view transition no `prefers-color-scheme` change event arrives, so `untilDarkIs` asks repeatedly.
 
 ## Signing in
 

@@ -178,7 +178,7 @@ Version 2 is built one feature at a time, and updates reach users through the in
 - Built 2026-12-27: a strip of tabs across the top. The first tab always exists, and closing another moves its devices there. A moved device stays connected but loses its send-to tick, so it never joins mirroring in the new tab by surprise.
 
 - 2.5.1, built 2026-12-27: the structure and icons follow Apple's design language (`.claude/design/apple-design.md`): a black top bar, a sub-nav with the main actions, flat surfaces with hairlines, pills for actions. Colors and fonts are unchanged for now; each built-in profile gets its own theme next.
-- 2.5.1 also adds the creator theme, a hidden look for the app's maker on **Ctrl+Alt+Shift+1** (**0** to leave), after `.claude/design/welcome-rb-design.md`. It is only a look: nothing is saved, and it ends with the app.
+- 2.5.1 also adds the creator theme, a hidden look for the app's maker on **Ctrl+Alt+Shift+1** (**0** to leave), after `.claude/design/welcome-rb-design.md`. A fog of code carries the look in from left to right, and a closing cloud takes it away. It is only a look: nothing is saved, and it ends with the app.
 
 ### 2.6: Scan for devices
 

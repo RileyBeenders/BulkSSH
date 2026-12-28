@@ -41,3 +41,15 @@ export function applyProfile(profile: UiProfile, creator = false): void {
   root.toggleAttribute('data-creator', creator)
   applyTerminalOptions(profile.terminal, profile.interaction)
 }
+
+const dark = window.matchMedia('(prefers-color-scheme: dark)')
+
+export const isDark = (): boolean => dark.matches
+
+// Waits until the page is dark, or isn't. It asks again and again because no
+// change event comes during a view transition. Never for long: Windows may have
+// been switched in the meantime, and then it won't happen.
+export async function untilDarkIs(wanted: boolean): Promise<void> {
+  const giveUp = performance.now() + 400
+  while (dark.matches !== wanted && performance.now() < giveUp) await new Promise((resolve) => setTimeout(resolve, 4))
+}

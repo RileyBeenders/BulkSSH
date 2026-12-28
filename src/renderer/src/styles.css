@@ -1813,99 +1813,55 @@ p.errors {
   --sticker: #d6b6f6;
 }
 
-/* Its greeting: the one dark "night" band in a daylight design. */
+/* Going into it and out of it (CreatorTransition.tsx). The scene is a layer of
+   its own, over the pictures of the two looks, and its script does the moving. */
 
-.creator-welcome {
+.creator-scene {
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #213183;
-  color: #fff;
-  cursor: default;
-  user-select: none;
-  animation: fade-in 0.2s var(--ease);
-  transition: opacity 0.35s var(--ease);
+  view-transition-name: creator-scene;
 }
 
-.creator-welcome.leaving {
-  opacity: 0;
+.creator-scene .veil {
+  position: absolute;
+  inset: 0;
+  animation: fade-in 0.8s ease;
 }
 
-.creator-welcome p {
-  margin: 0;
-  font-size: clamp(56px, 9vw, 128px);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.033em;
-  white-space: pre;
-}
-
-.creator-welcome .untyped {
-  visibility: hidden;
-}
-
-/* Takes no room, so letters don't move as it passes. */
-.creator-welcome i {
-  display: inline-block;
-  width: 0.09em;
-  height: 0.78em;
-  margin: 0 -0.15em 0 0.06em;
-  background: #62aef0;
-  animation: blink 1s steps(1) infinite;
-}
-
-.creator-welcome i.typing {
-  animation: none;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-.creator-welcome .links {
+.creator-scene canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: none;
-  stroke: rgb(255 255 255 / 0.16);
 }
 
-.creator-welcome .links polyline {
-  vector-effect: non-scaling-stroke;
-}
-
-.creator-welcome .sticker {
+/* For screen readers; it is drawn on the canvas. */
+.creator-scene p {
   position: absolute;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  margin: -26px;
-  background: var(--sticker);
-  border-radius: 14px;
-  color: #fff;
+  margin: 0;
   opacity: 0;
-  scale: 0.6;
-  transition:
-    opacity 0.2s var(--ease),
-    scale 0.35s var(--ease);
 }
 
-.creator-welcome .sticker.lit {
-  opacity: 1;
-  scale: 1;
-  box-shadow: 0 0 36px color-mix(in srgb, var(--sticker) 55%, transparent);
+/* The new look has to be there at once, for its colors to be read. */
+[data-creator-fog] * {
+  transition: none !important;
 }
 
-.creator-welcome .sticker .icon {
-  width: 26px;
-  height: 26px;
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(creator-scene) {
+  display: none;
+}
+
+/* Leaving, the old look is what shrinks, so it lies on top. */
+[data-creator-fog='off']::view-transition-old(root) {
+  z-index: 1;
 }
 
 @media (prefers-reduced-transparency: reduce) {

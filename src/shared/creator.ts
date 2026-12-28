@@ -7,6 +7,9 @@ import type { TerminalColors } from './terminalTheme'
 // follow .claude/design/welcome-rb-design.md.
 
 export const CREATOR_GREETING = 'WELCOME RB'
+const GOODBYES = ['SEE YOU LATER, RB', 'UNTIL NEXT TIME, RB']
+// `random` from 0 up to 1.
+export const creatorGoodbye = (random: number): string => GOODBYES[Math.floor(random * GOODBYES.length)]
 
 const DAYLIGHT: Palette = { accent: '#0075de', background: '#f6f5f4', surface: '#ffffff', text: '#0d0d0d' }
 

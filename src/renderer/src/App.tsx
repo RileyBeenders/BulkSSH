@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { creatorLook } from '@shared/creator'
 import { dangerReasons, LineTracker } from '@shared/danger'
 import {
@@ -25,7 +26,7 @@ import { formatResults, type BroadcastRun } from './broadcast'
 import { BroadcastResults } from './components/BroadcastResults'
 import { ConfirmDanger, type DangerConfirmation } from './components/ConfirmDanger'
 import { ConfirmDelete } from './components/ConfirmDelete'
-import { CreatorWelcome } from './components/CreatorWelcome'
+import { CreatorTransition } from './components/CreatorTransition'
 import { DeviceForm, type DeviceFormResult } from './components/DeviceForm'
 import { DeviceList } from './components/DeviceList'
 import { DeviceMenu, type MenuAction } from './components/DeviceMenu'
@@ -40,7 +41,7 @@ import { TabStrip } from './components/TabStrip'
 import { Tile } from './components/Tile'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { WhatsNew } from './components/WhatsNew'
-import { applyProfile } from './profileStyle'
+import { applyProfile, isDark, untilDarkIs } from './profileStyle'
 import { EMPTY_VIEW, withoutDevices, withoutTile, type BarMemory, type TabView } from './tabView'
 import {
   bufferText,
@@ -77,7 +78,9 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   const [draft, setDraft] = useState<UiProfile | null>(null)
   // The hidden creator theme. Kept here only, so it never outlives the window.
   const [creatorOn, setCreatorOn] = useState(false)
-  const [greeting, setGreeting] = useState(false)
+  // The way in or out, while it plays.
+  const [creatorMove, setCreatorMove] = useState<'on' | 'off' | null>(null)
+  const darkBefore = useRef(false)
   const ownLook = profiles.profiles.find((p) => p.id === profiles.activeId) ?? profiles.profiles[0]
   const creator = useMemo(() => (creatorOn ? creatorLook(ownLook) : null), [creatorOn, ownLook])
   const look: UiProfile = draft ?? creator ?? ownLook
@@ -281,15 +284,29 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     setChosenTab(tabs.tabs[(index + delta + tabs.tabs.length) % tabs.tabs.length].id)
   }
 
-  const switchCreator = (on: boolean): void => {
-    setCreatorOn(on)
-    setGreeting(on)
+  // Puts the creator theme on or off the page, and waits until it shows.
+  const switchCreator = async (on: boolean): Promise<void> => {
+    if (on) darkBefore.current = isDark()
+    flushSync(() => setCreatorOn(on))
+    // The main process decides light or dark, a moment later.
+    if (bridge) await untilDarkIs(on ? false : darkBefore.current)
+  }
+  const endCreator = (): void => {
+    setCreatorMove(null)
+    setCreatorOn(false)
+  }
+  const creatorKey = (want: 'on' | 'off'): void => {
+    if (creatorMove && want !== creatorMove) {
+      // The other key while it plays: straight there.
+      setCreatorMove(null)
+      void switchCreator(want === 'on')
+    } else if (!creatorMove && (want === 'on') !== creatorOn) setCreatorMove(want)
   }
 
   const handleShortcut = (e: KeyboardEvent): void => {
-    const creatorKey = creatorShortcut(e)
-    if (creatorKey) {
-      if (!e.repeat) switchCreator(creatorKey === 'on')
+    const creatorWant = creatorShortcut(e)
+    if (creatorWant) {
+      if (!e.repeat) creatorKey(creatorWant)
     } else if (e.key === 'Tab') stepTab(e.shiftKey ? -1 : 1)
     else if (e.code === 'KeyM') setMirrorOn((on) => !on)
     else if (e.code === 'KeyF') {
@@ -955,11 +972,11 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
           state={profiles}
           onChange={(next) => {
             // Choosing a profile means wanting to see it.
-            switchCreator(false)
+            endCreator()
             setProfiles(next)
           }}
           onCustomize={(p) => {
-            switchCreator(false)
+            endCreator()
             setShowProfiles(false)
             setCustomizing(p)
           }}
@@ -1012,7 +1029,14 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
           canRemember={canRemember}
         />
       )}
-      {greeting && <CreatorWelcome onDone={() => setGreeting(false)} />}
+      {creatorMove && (
+        <CreatorTransition
+          key={creatorMove}
+          direction={creatorMove}
+          onSwitch={() => switchCreator(creatorMove === 'on')}
+          onDone={() => setCreatorMove(null)}
+        />
+      )}
     </div>
   )
 }
