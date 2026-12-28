@@ -104,7 +104,7 @@ export function DeviceList(props: Props): React.JSX.Element {
                   <Icon name="edit" />
                 </button>
                 <button onClick={() => props.onDelete(d)} title="Delete" aria-label={`Delete ${d.name}`}>
-                  <Icon name="close" />
+                  <Icon name="trash" />
                 </button>
               </span>
             )}

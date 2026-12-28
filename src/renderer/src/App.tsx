@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { creatorLook } from '@shared/creator'
 import { dangerReasons, LineTracker } from '@shared/danger'
 import {
   allExtras,
@@ -8,6 +9,7 @@ import {
   type LoginSecrets,
   type ServerSecret
 } from '@shared/device'
+import { creatorShortcut } from '@shared/keys'
 import { isTerminalReport, mirrorTargets } from '@shared/mirror'
 import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
 import type { ExecResult, SessionStatusEvent } from '@shared/session'
@@ -23,6 +25,7 @@ import { formatResults, type BroadcastRun } from './broadcast'
 import { BroadcastResults } from './components/BroadcastResults'
 import { ConfirmDanger, type DangerConfirmation } from './components/ConfirmDanger'
 import { ConfirmDelete } from './components/ConfirmDelete'
+import { CreatorWelcome } from './components/CreatorWelcome'
 import { DeviceForm, type DeviceFormResult } from './components/DeviceForm'
 import { DeviceList } from './components/DeviceList'
 import { DeviceMenu, type MenuAction } from './components/DeviceMenu'
@@ -72,7 +75,12 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
   // The profile being edited, and its unsaved changes shown as a preview.
   const [customizing, setCustomizing] = useState<SavedProfile | null>(null)
   const [draft, setDraft] = useState<UiProfile | null>(null)
-  const look: UiProfile = draft ?? profiles.profiles.find((p) => p.id === profiles.activeId) ?? profiles.profiles[0]
+  // The hidden creator theme. Kept here only, so it never outlives the window.
+  const [creatorOn, setCreatorOn] = useState(false)
+  const [greeting, setGreeting] = useState(false)
+  const ownLook = profiles.profiles.find((p) => p.id === profiles.activeId) ?? profiles.profiles[0]
+  const creator = useMemo(() => (creatorOn ? creatorLook(ownLook) : null), [creatorOn, ownLook])
+  const look: UiProfile = draft ?? creator ?? ownLook
   // The list shown or hidden by hand, until the profile changes.
   const [listShown, setListShown] = useState<boolean | null>(null)
   const [devices, setDevices] = useState<Device[]>([])
@@ -179,12 +187,11 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     return bridge.terminalTheme.onChange(applyTerminalTheme)
   }, [])
 
-  useLayoutEffect(() => applyProfile(look), [look])
+  useLayoutEffect(() => applyProfile(look, look === creator), [look])
   useEffect(() => setListShown(null), [look.layout.sidebar])
-  const { appearance } = look
-  useEffect(() => {
-    if (draft) void bridge?.profiles.previewAppearance(appearance)
-  }, [draft === null, appearance])
+  // Light or dark for a look that isn't saved; null goes back to the profile's.
+  const unsavedAppearance = (draft ?? creator)?.appearance ?? null
+  useEffect(() => void bridge?.profiles.previewAppearance(unsavedAppearance), [unsavedAppearance])
   const showList = listShown ?? look.layout.sidebar !== 'hidden'
 
   // Grid paging. Open tiles are ordered by device number, not by open order.
@@ -274,8 +281,16 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
     setChosenTab(tabs.tabs[(index + delta + tabs.tabs.length) % tabs.tabs.length].id)
   }
 
+  const switchCreator = (on: boolean): void => {
+    setCreatorOn(on)
+    setGreeting(on)
+  }
+
   const handleShortcut = (e: KeyboardEvent): void => {
-    if (e.key === 'Tab') stepTab(e.shiftKey ? -1 : 1)
+    const creatorKey = creatorShortcut(e)
+    if (creatorKey) {
+      if (!e.repeat) switchCreator(creatorKey === 'on')
+    } else if (e.key === 'Tab') stepTab(e.shiftKey ? -1 : 1)
     else if (e.code === 'KeyM') setMirrorOn((on) => !on)
     else if (e.code === 'KeyF') {
       if (focusDevice) exitFocus()
@@ -668,7 +683,40 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
         onNew={() => setNaming({ moving: [] })}
         onRename={(tab) => setNaming({ tab })}
         onClose={requestCloseTab}
+        onProfiles={() => setShowProfiles(true)}
+        onSettings={() => setShowSettings(true)}
       />
+      <div className="sub-nav">
+        {listToggle}
+        <h2>{tabs.tabs.find((t) => t.id === tabId)?.name}</h2>
+        {focusDevice ? (
+          <>
+            <button onClick={exitFocus} title="Back to the grid (Ctrl+Shift+F)">
+              <Icon name="left" /> Grid
+            </button>
+            <span className="muted where" title="Ctrl+PageUp/PageDown for the previous/next one">
+              {openDevices.findIndex((d) => d.id === focusDevice.id) + 1} of {openDevices.length} open
+            </span>
+          </>
+        ) : (
+          <Pager page={currentPage} pages={pages} onPage={goToPage} />
+        )}
+        <span className="grow" />
+        <span className="muted counts">
+          {focusDevice
+            ? `${tabLive} connected`
+            : `${tabLive} connected · ${openDevices.length} open · ${pageSize} per page`}
+        </span>
+        <button className="link" onClick={connectAll} disabled={!bridge || selecting || tabLive === tabDevices.length}>
+          Connect all
+        </button>
+        <button className="link" onClick={disconnectAll} disabled={selecting || tabLive === 0}>
+          Disconnect all
+        </button>
+        <button className="primary" onClick={() => setEditing({ device: null })} disabled={!bridge || selecting}>
+          <Icon name="plus" /> Add
+        </button>
+      </div>
       <aside className="devices" hidden={!showList}>
         {selecting ? (
           <>
@@ -676,14 +724,15 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
               <h2>Edit list</h2>
             </div>
             <div className="send-to-actions">
-              <span className="muted">{selected.size} selected:</span>
-              <button onClick={() => setSelected(new Set(tabDevices.map((d) => d.id)))} disabled={tabDevices.length === 0}>
+              <span className="muted">{selected.size} selected</span>
+              <button className="link" onClick={() => setSelected(new Set(tabDevices.map((d) => d.id)))} disabled={tabDevices.length === 0}>
                 All
               </button>
-              <button onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
+              <button className="link" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
                 None
               </button>
               <button
+                className="link"
                 onClick={() => setSelected((set) => new Set(tabDevices.filter((d) => !set.has(d.id)).map((d) => d.id)))}
                 disabled={tabDevices.length === 0}
               >
@@ -692,34 +741,18 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
             </div>
           </>
         ) : (
-          <>
-            <div className="devices-header">
-              <h2>{tabs.tabs.find((t) => t.id === tabId)?.name}</h2>
-              <button className="primary" onClick={() => setEditing({ device: null })} disabled={!bridge}>
-                <Icon name="plus" /> Add
-              </button>
-            </div>
-            <div className="bulk-actions">
-              <button onClick={connectAll} disabled={!bridge || tabLive === tabDevices.length}>
-                Connect all
-              </button>
-              <button onClick={disconnectAll} disabled={tabLive === 0}>
-                Disconnect all
-              </button>
-            </div>
-            <div className="send-to-actions">
-              <span className="muted">Send to {checked.size}:</span>
-              <button onClick={checkAll} disabled={tabDevices.length === 0}>
-                All
-              </button>
-              <button onClick={checkNone} disabled={checked.size === 0}>
-                None
-              </button>
-              <button onClick={checkInvert} disabled={tabDevices.length === 0}>
-                Invert
-              </button>
-            </div>
-          </>
+          <div className="send-to-actions">
+            <span className="muted">Send to {checked.size}</span>
+            <button className="link" onClick={checkAll} disabled={tabDevices.length === 0}>
+              All
+            </button>
+            <button className="link" onClick={checkNone} disabled={checked.size === 0}>
+              None
+            </button>
+            <button className="link" onClick={checkInvert} disabled={tabDevices.length === 0}>
+              Invert
+            </button>
+          </div>
         )}
         <DeviceList
           devices={tabDevices}
@@ -777,12 +810,6 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
               >
                 Edit list
               </button>
-              <button onClick={() => setShowProfiles(true)} title="Profiles: how BulkSSH looks" aria-label="Profiles">
-                <Icon name="sliders" />
-              </button>
-              <button onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">
-                <Icon name="settings" />
-              </button>
             </>
           )}
         </footer>
@@ -790,53 +817,42 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
 
       <main className="workspace">
         {focusDevice ? (
-          <>
-            <div className="toolbar">
-              {listToggle}
-              <button onClick={exitFocus} title="Back to the grid (Ctrl+Shift+F)">
-                <Icon name="left" /> Grid
-              </button>
-              <span className="muted">
-                Focus: {openDevices.findIndex((d) => d.id === focusDevice.id) + 1} of {openDevices.length} open
-                devices · Ctrl+PageUp/PageDown for the previous/next one
-              </span>
-              <span className="grow" />
-              <span className="muted">{tabLive} connected</span>
-            </div>
-            <div className="focus-view">{renderTile(focusDevice, true)}</div>
-          </>
+          <div className="focus-view">{renderTile(focusDevice, true)}</div>
+        ) : pageDevices.length > 0 ? (
+          <div
+            className="grid"
+            style={{
+              gridTemplateColumns: `repeat(${shape.cols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${shape.rows}, minmax(0, 1fr))`
+            }}
+          >
+            {pageDevices.map((d) => renderTile(d, false))}
+          </div>
         ) : (
-          <>
-            <div className="toolbar">
-              {listToggle}
-              <Pager page={currentPage} pages={pages} onPage={goToPage} />
-              <span className="grow" />
-              <span className="muted">
-                {tabLive} connected · {openDevices.length} open · {pageSize} per page
-              </span>
-            </div>
-            {pageDevices.length > 0 ? (
-              <div
-                className="grid"
-                style={{
-                  gridTemplateColumns: `repeat(${shape.cols}, minmax(0, 1fr))`,
-                  gridTemplateRows: `repeat(${shape.rows}, minmax(0, 1fr))`
-                }}
-              >
-                {pageDevices.map((d) => renderTile(d, false))}
-              </div>
+          <div className="empty">
+            <Icon name="terminal" />
+            {tabDevices.length > 0 ? (
+              <>
+                <h3>Nothing open yet</h3>
+                <p>Connect a device to open it here.</p>
+                <button className="primary" onClick={connectAll} disabled={!bridge || selecting}>
+                  Connect all
+                </button>
+              </>
             ) : (
-              <div className="empty">
+              <>
+                <h3>{devices.length === 0 ? 'Add your first device' : 'This tab is empty'}</h3>
                 <p>
-                  {tabDevices.length > 0
-                    ? 'Connect a device to open it here.'
-                    : devices.length === 0
-                      ? 'Add a device to get started.'
-                      : 'Add a device here, or right-click one in another tab and choose Move to.'}
+                  {devices.length === 0
+                    ? 'Type one address, or many at once.'
+                    : 'Add a device here, or right-click one in another tab and choose Move to.'}
                 </p>
-              </div>
+                <button className="primary" onClick={() => setEditing({ device: null })} disabled={!bridge || selecting}>
+                  Add devices
+                </button>
+              </>
             )}
-          </>
+          </div>
         )}
         {broadcast && (
           <BroadcastResults run={broadcast} onClose={() => setBroadcast(null)} onExport={() => void exportBroadcast(broadcast)} />
@@ -937,8 +953,13 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
       {showProfiles && (
         <ProfilesDialog
           state={profiles}
-          onChange={setProfiles}
+          onChange={(next) => {
+            // Choosing a profile means wanting to see it.
+            switchCreator(false)
+            setProfiles(next)
+          }}
           onCustomize={(p) => {
+            switchCreator(false)
             setShowProfiles(false)
             setCustomizing(p)
           }}
@@ -949,10 +970,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
         <ProfileEditor
           profile={customizing}
           settingsPageSize={settings.pageSize}
-          onPreview={(next) => {
-            setDraft(next)
-            if (!next) void bridge?.profiles.previewAppearance(null)
-          }}
+          onPreview={setDraft}
           onSaved={setProfiles}
           onClose={() => {
             setDraft(null)
@@ -994,6 +1012,7 @@ export function App({ initialProfiles }: { initialProfiles: ProfileState }): Rea
           canRemember={canRemember}
         />
       )}
+      {greeting && <CreatorWelcome onDone={() => setGreeting(false)} />}
     </div>
   )
 }

@@ -10,6 +10,14 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '2.5.1',
+    changes: [
+      'A cleaner look: a slim bar across the top, flat surfaces, new icons, and terminals that fill their tiles.',
+      'Connect all, Disconnect all and Add are now above the terminals, so they stay in reach with the device list hidden.',
+      'Profiles and Settings moved to the top right.'
+    ]
+  },
+  {
     version: '2.5.0',
     changes: [
       'Tabs: keep groups of devices apart, such as R&D, Servers and Misc. Each tab works like its own window, with its own terminals, connect buttons, ticks and mirroring.',

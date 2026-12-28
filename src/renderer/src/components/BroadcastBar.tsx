@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { MAX_COMMAND_LENGTH } from '@shared/session'
 import type { BarMemory } from '../tabView'
+import { Icon } from './Icon'
 
 interface Props {
   // Kept by the caller while another tab is shown. Commands can contain
@@ -65,7 +66,7 @@ export function BroadcastBar(props: Props): React.JSX.Element {
         onClick={props.onToggleMirror}
         title="Mirror keystrokes to checked devices (Ctrl+Shift+M)"
       >
-        Mirror {mirrorOn ? 'ON' : 'off'}
+        <Icon name="mirror" /> Mirror {mirrorOn ? 'ON' : 'off'}
       </button>
       <span className={`mirror-info${mirrorOn && mirrorCount > 0 ? ' live' : ''}`} role="status">
         {!mirrorOn
@@ -75,18 +76,21 @@ export function BroadcastBar(props: Props): React.JSX.Element {
             : `Typing in ${props.driverName ?? 'a tile'} also goes to ${mirrorCount} device${mirrorCount === 1 ? '' : 's'}`}
       </span>
       <form className="broadcast-form" onSubmit={submit}>
-        <input
-          value={command}
-          onChange={(e) => {
-            setCommand(e.target.value)
-            setCursor(memory.history.length)
-          }}
-          onKeyDown={onKeyDown}
-          maxLength={MAX_COMMAND_LENGTH}
-          placeholder="Run a command on checked devices… (Up/Down: history)"
-          aria-label="Broadcast command"
-          spellCheck={false}
-        />
+        <span className="command-field">
+          <Icon name="prompt" />
+          <input
+            value={command}
+            onChange={(e) => {
+              setCommand(e.target.value)
+              setCursor(memory.history.length)
+            }}
+            onKeyDown={onKeyDown}
+            maxLength={MAX_COMMAND_LENGTH}
+            placeholder="Run a command on checked devices… (Up/Down: history)"
+            aria-label="Broadcast command"
+            spellCheck={false}
+          />
+        </span>
         <button type="submit" className="primary" disabled={command.trim() === '' || targetCount === 0 || props.running}>
           {props.running ? 'Running…' : `Run on ${targetCount}`}
         </button>

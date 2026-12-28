@@ -4,7 +4,7 @@ A Windows desktop app for working with many SSH devices at once. [README.md](REA
 
 ## Project status
 
-Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), **2.3.0** the new look, **2.4.0** UI profiles, and **2.5.0** device tabs (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
+Phases 0–5 are done: saved devices, password/key auth, host-key trust, a paged grid of live terminal tiles, keystroke mirroring, command broadcast with per-device exit codes, a full-size focus view with copy/paste, confirmation of risky commands, opt-in saved passwords (OS-encrypted), auto-reconnect, command history, export, and recovery from renderer crashes. Phase 6 (packaging) is done too, and so are the v0.2/v0.3 additions (multi-host add, bulk delete). Released as 1.0.0, then 2.0.0 (in-app updater), which starts Version 2; **2.0.1** adds the update question at start, **2.1.0** sign-in with several secrets (key file, password, passphrase), **2.3.0** the new look, **2.4.0** UI profiles, **2.5.0** device tabs, and **2.5.1** the Apple-style structure and the creator theme (2.2 is skipped for now). Later ideas are in the plan's Future roadmap (telnet, serial, SFTP, …). The plan is in [.projectPlan/PLAN.md](.projectPlan/PLAN.md); read it before making architectural decisions.
 
 ## Versioning
 
@@ -48,9 +48,9 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - `src/renderer/src/`: React UI
   - `App.tsx`: state for devices, open tiles, paging, the active tile, focus view, the password-prompt queue, the checked ("send to") set, mirror mode and the current broadcast; installs the mirror input handler; all app shortcuts go through `handleShortcut`
   - `terminals.ts`: one xterm instance per device, kept outside React; tiles attach/detach its DOM node, so page switches keep scrollback and don't resize terminals. Typed input goes through a replaceable handler (`setInputHandler`). App shortcuts and clipboard keys (from `@shared/keys`) are kept from reaching the device; right-click copies the selection or pastes
-  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `Modal`, `TerminalView`
+  - `components/`: `DeviceList`, `Tile`, `Pager`, `BroadcastBar` (with in-memory history), `BroadcastResults`, `ConfirmDanger`, `DeviceForm`, `SecretPrompt`, `SettingsDialog`, `UpdateSection`, `UpdatePrompt`, `WhatsNew`, `CreatorWelcome`, `Modal`, `TerminalView`
   - `broadcast.ts`: broadcast run types and the plain-text export format (no JSX, so tests can import it)
-- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`, `tabs.ts`, `names.ts`)
+- `src/shared/`: pure TypeScript shared by all processes, imported as `@shared/...` (`device.ts`, `hosts.ts`, `session.ts`, `paging.ts`, `settings.ts`, `mirror.ts`, `keys.ts`, `danger.ts`, `update.ts`, `version.ts`, `whatsNew.ts`, `terminalTheme.ts`, `terminalSchemes.ts`, `jsonc.ts`, `profile.ts`, `creator.ts`, `tabs.ts`, `names.ts`)
 - `tests/`: Vitest tests. `tests/helpers/sshServer.ts` is an in-process ssh2 server used by `sessionManager.test.ts`
 - `scripts/dev-ssh-server.mjs`: the `npm run dev:ssh` server
 
@@ -99,7 +99,11 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 
 ## Look
 
-- The design is "Glass Tile" from rileybeenders.com. `styles.css` derives everything from four seeds (`--paper`, `--white`, `--ink`, `--accent`): use the ramp and washes defined there instead of picking grays or a second hue. Status colors and the mirror amber are the only exceptions. Buttons are pills, content sits on rounded tiles, `--mono` is for small notes only.
+- The structure follows Apple's design language, `.claude/design/apple-design.md`; colors and fonts are still those of 2.3. The other files there are for the profile themes to come.
+- `styles.css` derives everything from four seeds (`--paper`, `--white`, `--ink`, `--accent`): use the ramp and washes defined there instead of picking grays or a second hue. Status colors, the mirror amber and the black top bar (`--nav`) are the only exceptions. `--mono` is for small notes only.
+- Layout is edge to edge: the top bar (`TabStrip`: tabs, Profiles, Settings), the sub-nav (where you are, paging, Connect all / Disconnect all / Add), then the device list and terminals, with the broadcast bar along an edge. Neighbors differ in surface with a hairline between.
+- Buttons: `primary` (a pill, the main action), `link` (quiet text action), plain (gray, `--r`), round for acting on one device; in a dialog's `.actions` they are all pills. All shrink to 0.95 when pressed. Radii are `--r-sm` rows, `--r` buttons and fields, `--r-lg` cards.
+- No gradients, and one shadow (`--shadow`), only for dialogs and menus. Font weights are 400 and 600.
 - Fonts (Instrument Sans, Azeret Mono) are bundled from `@fontsource-variable`, since the CSP allows no web fonts. Icons are in `components/Icon.tsx`; don't use symbol characters.
 - Light and dark follow Windows through `prefers-color-scheme`.
 - Terminals look like the PC's Command Prompt: `src/main/consoleTheme.ts` reads Windows Terminal's `settings.json` (or the classic console's registry key when that is the default terminal), and the pure parsing is in `src/shared/terminalTheme.ts`. It only reads. `terminalSchemes.ts` holds Windows Terminal's built-in schemes, copied from its `defaults.json`.
@@ -119,6 +123,13 @@ The Electron binary downloads itself on first run if missing (`node node_modules
 - `profileStyle.ts` applies a profile as CSS variables plus `data-density` / `data-bar` / `data-list`, and passes terminal options to `terminals.ts`. Light, dark or follow Windows is `nativeTheme.themeSource`, set in the main process.
 - The broadcast bar stays visible while mirroring is on, even in a profile that hides it.
 - New fields need a default in `normalizeProfile`. Raise `PROFILE_VERSION` only when older apps would misread a file. v3.0 may add devices or tabs to open.
+
+## Creator theme
+
+- A hidden look for the app's maker: **Ctrl+Alt+Shift+1** turns it on with a typed greeting (`CreatorWelcome`), **Ctrl+Alt+Shift+0** goes back. Like other shortcuts it waits for dialogs to close. Keep it out of the README and What's new.
+- `creatorLook` in `src/shared/creator.ts` puts its colors and font over the profile in use; layout, mouse options and terminal text size stay the user's. It lives in `App.tsx` state only: it must never be saved, listed or exported, and never change a setting. Choosing or customizing a profile ends it.
+- Its few extra styles are under `[data-creator]` in `styles.css`, after `.claude/design/welcome-rb-design.md`. The sticker colors only decorate.
+- A key pressed during the greeting ends it and is kept from the terminals, since they can't be seen.
 
 ## Signing in
 
