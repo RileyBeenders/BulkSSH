@@ -5,6 +5,7 @@ import {
   type Palette,
   type ProfileState,
   type SavedProfile,
+  type Style,
   type UiProfile
 } from '@shared/profile'
 import { MAX_PAGE_SIZE } from '@shared/settings'
@@ -24,10 +25,14 @@ interface Props {
 
 const COLORS: Array<[keyof Palette, string]> = [
   ['accent', 'Accent'],
-  ['background', 'Background'],
+  ['action', 'Buttons'],
+  ['background', 'Page'],
   ['surface', 'Tiles'],
   ['text', 'Text']
 ]
+
+const STYLES: Record<Style, string> = { calm: 'Calm', technical: 'Technical', retro: 'Retro' }
+const STYLE_FONTS: Record<Style, string> = { calm: 'Hanken Grotesk', technical: 'Inter', retro: 'Consolas' }
 
 // Edits a profile in a side panel, with the app next to it as the preview.
 export function ProfileEditor({ profile, settingsPageSize, onPreview, onSaved, onClose }: Props): React.JSX.Element {
@@ -78,6 +83,7 @@ export function ProfileEditor({ profile, settingsPageSize, onPreview, onSaved, o
         <fieldset>
           <legend>Colors and shape</legend>
           <div className="pair">
+            <Choice label="Style" value={draft.style} options={STYLES} onChange={(style) => set({ style })} />
             <Choice
               label="Mode"
               value={draft.appearance}
@@ -111,7 +117,7 @@ export function ProfileEditor({ profile, settingsPageSize, onPreview, onSaved, o
             <input
               value={draft.font}
               onChange={(e) => set({ font: e.target.value })}
-              placeholder="Instrument Sans (built in)"
+              placeholder={`${STYLE_FONTS[draft.style]} (from the style)`}
               spellCheck={false}
             />
           </label>
@@ -171,15 +177,9 @@ export function ProfileEditor({ profile, settingsPageSize, onPreview, onSaved, o
               onChange={(sidebar) => setLayout({ sidebar })}
             />
             <Choice
-              label="Broadcast bar"
-              value={layout.broadcastBar}
-              options={{ bottom: 'Bottom', top: 'Top', hidden: 'Hidden' }}
-              onChange={(broadcastBar) => setLayout({ broadcastBar })}
-            />
-            <Choice
-              label="Rows"
+              label="Spacing"
               value={layout.density}
-              options={{ roomy: 'Roomy', compact: 'Compact' }}
+              options={{ spacious: 'Spacious', roomy: 'Normal', compact: 'Compact' }}
               onChange={(density) => setLayout({ density })}
             />
             <label>

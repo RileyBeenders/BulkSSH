@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CREATOR_GREETING, creatorGoodbye } from '@shared/creator'
+import { creatorGoodbye, creatorGreeting } from '@shared/creator'
 import { creatorShortcut } from '@shared/keys'
 import { maskFrames, stage, type Direction } from '../creator/front'
 import { Scene, TIMING, veilColor } from '../creator/scene'
@@ -24,7 +24,7 @@ const STILL_MS = 1800
 // A key or click ends it at once, on the look it was heading for. That key is
 // kept from the terminals, which can't be seen well behind it.
 export function CreatorTransition({ direction, onSwitch, onDone }: Props): React.JSX.Element {
-  const [message] = useState(() => (direction === 'on' ? CREATOR_GREETING : creatorGoodbye(Math.random())))
+  const [message] = useState(() => (direction === 'on' ? creatorGreeting : creatorGoodbye)(Math.random()))
   const veil = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const calls = useRef({ onSwitch, onDone })
@@ -33,12 +33,16 @@ export function CreatorTransition({ direction, onSwitch, onDone }: Props): React
   useEffect(() => {
     const timing = TIMING[direction]
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const size = stage(window.innerWidth, window.innerHeight)
+    let size = stage(window.innerWidth, window.innerHeight)
     const c = canvas.current!.getContext('2d')!
-    const ratio = window.devicePixelRatio
-    canvas.current!.width = size.width * ratio
-    canvas.current!.height = size.height * ratio
-    c.scale(ratio, ratio)
+    const fitCanvas = (): void => {
+      const ratio = window.devicePixelRatio
+      // Setting the size also clears the scale.
+      canvas.current!.width = size.width * ratio
+      canvas.current!.height = size.height * ratio
+      c.scale(ratio, ratio)
+    }
+    fitCanvas()
     const scene = new Scene(c, size, direction, message)
     const root = document.documentElement
 
@@ -112,11 +116,21 @@ export function CreatorTransition({ direction, onSwitch, onDone }: Props): React
       e.stopPropagation()
       finish()
     }
+    // The message keeps fitting the window. Once the fog moves, resizing ends the
+    // transition anyway.
+    const onResize = (): void => {
+      if (crossStarted) return
+      size = stage(window.innerWidth, window.innerHeight)
+      scene.stage = size
+      fitCanvas()
+    }
+    window.addEventListener('resize', onResize)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('mousedown', onMouse, true)
     return () => {
       over = true
       cancelAnimationFrame(frame)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('mousedown', onMouse, true)
       transition?.skipTransition()

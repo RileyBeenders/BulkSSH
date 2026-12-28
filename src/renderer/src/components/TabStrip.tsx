@@ -9,8 +9,12 @@ interface Props {
   onNew: () => void
   onRename: (tab: Tab) => void
   onClose: (tab: Tab) => void
+  dark: boolean
+  // Missing where light or dark can't be chosen.
+  onToggleDark?: () => void
   onProfiles: () => void
   onSettings: () => void
+  onInfo: () => void
 }
 
 // The thin bar across the top: tabs on the left, what belongs to the whole app
@@ -68,11 +72,23 @@ export function TabStrip(props: Props): React.JSX.Element {
         <Icon name="plus" />
       </button>
       <span className="grow" />
+      <button
+        className="nav-button"
+        onClick={props.onToggleDark}
+        disabled={!props.onToggleDark}
+        title={props.dark ? 'Switch to light mode' : 'Switch to dark mode'}
+        aria-label={props.dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      >
+        <Icon name={props.dark ? 'sun' : 'moon'} />
+      </button>
       <button className="nav-button" onClick={props.onProfiles} title="Profiles: how BulkSSH looks" aria-label="Profiles">
         <Icon name="sliders" />
       </button>
       <button className="nav-button" onClick={props.onSettings} title="Settings" aria-label="Settings">
         <Icon name="settings" />
+      </button>
+      <button className="nav-button" onClick={props.onInfo} title="Shortcuts, copy and paste" aria-label="Shortcuts">
+        <Icon name="info" />
       </button>
     </nav>
   )

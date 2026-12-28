@@ -6,8 +6,7 @@ import { MAX_PAGE_SIZE } from './settings'
 // change what the app does (timeouts, reconnecting, updates) and never holds
 // devices or secrets, so profiles are safe to share.
 //
-// In v3.0 profiles are meant to be for a task and may also open devices or
-// tabs. New fields need a default here; raise PROFILE_VERSION only when older
+// Later, profiles may be for a task and also open devices or tabs. New fields need a default here; raise PROFILE_VERSION only when older
 // apps would misread the file.
 
 export const PROFILE_FORMAT = 'bulkssh-profile'
@@ -16,27 +15,34 @@ export const MAX_PROFILE_BYTES = 256 * 1024
 export const MAX_PROFILES = 100
 
 export interface Palette {
-  // The four seeds every other color is derived from.
+  // The seeds every other color is derived from.
   accent: string
+  // The fill of the main buttons.
+  action: string
   background: string
   surface: string
   text: string
 }
 
-export type Appearance = 'system' | 'light' | 'dark'
+export type Mode = 'light' | 'dark'
+export type Appearance = 'system' | Mode
+// The fonts and finish on top of the shared structure (see styles.css):
+// calm: a quiet sans with serif titles. technical: outlines and small mono
+// labels. retro: a coding font in Windows 7 clothes.
+export type Style = 'calm' | 'technical' | 'retro'
 export type Corners = 'round' | 'soft' | 'square'
 export type SidebarPlace = 'left' | 'right' | 'hidden'
-export type Density = 'roomy' | 'compact'
-export type BarPlace = 'bottom' | 'top' | 'hidden'
+export type Density = 'spacious' | 'roomy' | 'compact'
 export type RightClick = 'copy-paste' | 'nothing'
 
 export interface UiProfile {
   name: string
+  style: Style
   appearance: Appearance
   light: Palette
   dark: Palette
   corners: Corners
-  // Font for the app itself; empty means the built-in one.
+  // Font for the app itself; empty means the style's own.
   font: string
   terminal: {
     // null: the PC's own Command Prompt colors, font and cursor.
@@ -50,7 +56,6 @@ export interface UiProfile {
     sidebar: SidebarPlace
     sidebarWidth: number
     density: Density
-    broadcastBar: BarPlace
     // Tiles per page; null uses the number from Settings.
     pageSize: number | null
   }
@@ -67,6 +72,9 @@ export interface SavedProfile extends UiProfile {
 
 export interface ProfileState {
   activeId: string
+  // Light or dark chosen with the button at the top right, instead of what the
+  // active profile asks for. Not part of the profile itself.
+  mode: Mode | null
   // Built-in ones first.
   profiles: SavedProfile[]
 }
@@ -78,40 +86,59 @@ export const DEFAULT_PROFILE_ID = 'default'
 
 const DEFAULT: UiProfile = {
   name: 'Default',
+  style: 'calm',
   appearance: 'system',
-  light: { accent: '#2457e6', background: '#f4f5f8', surface: '#ffffff', text: '#111318' },
-  dark: { accent: '#6a93ff', background: '#0f1115', surface: '#181b22', text: '#eceef2' },
+  // After .claude/design/default-design.md: graphite acts, teal only marks.
+  light: { accent: '#016a71', action: '#252525', background: '#fbfbfb', surface: '#ffffff', text: '#0b2833' },
+  dark: { accent: '#4cc3cf', action: '#e6edee', background: '#101415', surface: '#191e20', text: '#e6edee' },
   corners: 'round',
   font: '',
-  terminal: { colors: null, font: null, cursor: null, cursorBlink: true, fontSize: 13 },
-  layout: { sidebar: 'left', sidebarWidth: 300, density: 'roomy', broadcastBar: 'bottom', pageSize: null },
+  terminal: { colors: null, font: null, cursor: null, cursorBlink: true, fontSize: 15 },
+  layout: { sidebar: 'left', sidebarWidth: 390, density: 'spacious', pageSize: null },
   interaction: { copyOnSelect: false, rightClick: 'copy-paste' }
 }
 
 export const BUILT_IN_PROFILES: SavedProfile[] = [
   { ...DEFAULT, id: DEFAULT_PROFILE_ID, builtIn: true },
   {
-    // A few large terminals, with the rest kept out of the way.
+    // Minimal and condensed: the terminals get the room. Black and white, after
+    // .claude/design/dev-design.md, which is meant to be dark only.
     ...DEFAULT,
     id: 'dev',
     builtIn: true,
     name: 'Dev',
-    corners: 'soft',
-    terminal: { ...DEFAULT.terminal, fontSize: 15 },
-    layout: { sidebar: 'left', sidebarWidth: 240, density: 'compact', broadcastBar: 'bottom', pageSize: 2 },
+    style: 'technical',
+    appearance: 'dark',
+    light: { accent: '#0a0a0a', action: '#0a0a0a', background: '#fafafa', surface: '#ffffff', text: '#0a0a0a' },
+    dark: { accent: '#ffffff', action: '#ffffff', background: '#0a0a0a', surface: '#191919', text: '#ffffff' },
+    terminal: { ...DEFAULT.terminal, fontSize: 13 },
+    layout: { ...DEFAULT.layout, sidebarWidth: 270, density: 'compact' },
     interaction: { copyOnSelect: true, rightClick: 'copy-paste' }
   },
   {
-    // Many devices at a glance, commands first. Orange, as a reminder that
+    // Between the two: Default's colors, always light, in a coding font and
+    // the shapes of Windows 7.
+    ...DEFAULT,
+    id: 'programmer',
+    builtIn: true,
+    name: 'Programmer',
+    style: 'retro',
+    appearance: 'light',
+    corners: 'square',
+    terminal: { ...DEFAULT.terminal, fontSize: 14 },
+    layout: { ...DEFAULT.layout, sidebarWidth: 350, density: 'roomy' }
+  },
+  {
+    // Many devices at a glance. Orange, as a reminder that
     // these are live systems.
     ...DEFAULT,
     id: 'deployment',
     builtIn: true,
     name: 'Deployment',
-    light: { ...DEFAULT.light, accent: '#c2410c' },
-    dark: { ...DEFAULT.dark, accent: '#ff8a4c' },
+    light: { ...DEFAULT.light, accent: '#c2410c', action: '#c2410c' },
+    dark: { ...DEFAULT.dark, accent: '#ff8a4c', action: '#b36135' },
     terminal: { ...DEFAULT.terminal, fontSize: 11 },
-    layout: { sidebar: 'left', sidebarWidth: 260, density: 'compact', broadcastBar: 'top', pageSize: 12 }
+    layout: { sidebar: 'left', sidebarWidth: 280, density: 'compact', pageSize: 12 }
   }
 ]
 
@@ -126,9 +153,10 @@ export function normalizeProfile(input: unknown): UiProfile {
   const d = DEFAULT
   return {
     name: text(p.name, 60) || 'Unnamed profile',
+    style: oneOf(p.style, ['calm', 'technical', 'retro'], d.style),
     appearance: oneOf(p.appearance, ['system', 'light', 'dark'], d.appearance),
-    light: palette(p.light, d.light),
-    dark: palette(p.dark, d.dark),
+    light: palette(p.light, d.light, (accent) => accent),
+    dark: palette(p.dark, d.dark, deepen),
     corners: oneOf(p.corners, ['round', 'soft', 'square'], d.corners),
     font: text(p.font, 200),
     terminal: {
@@ -141,8 +169,7 @@ export function normalizeProfile(input: unknown): UiProfile {
     layout: {
       sidebar: oneOf(l.sidebar, ['left', 'right', 'hidden'], d.layout.sidebar),
       sidebarWidth: int(l.sidebarWidth, SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max, d.layout.sidebarWidth),
-      density: oneOf(l.density, ['roomy', 'compact'], d.layout.density),
-      broadcastBar: oneOf(l.broadcastBar, ['bottom', 'top', 'hidden'], d.layout.broadcastBar),
+      density: oneOf(l.density, ['spacious', 'roomy', 'compact'], d.layout.density),
       pageSize: int<number | null>(l.pageSize, 1, MAX_PAGE_SIZE, null)
     },
     interaction: {
@@ -184,7 +211,7 @@ export function readableOn(hex: string): '#ffffff' | '#111318' {
   return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0565 ? '#ffffff' : '#111318'
 }
 
-// The accent as a surface in dark mode: 30% toward black (see styles.css).
+// The accent as a surface in dark mode: 30% toward black.
 export const deepen = (hex: string): string =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.7).toString(16).padStart(2, '0')).join('')}`
 
@@ -200,10 +227,13 @@ function oneOf<T extends string | null>(v: unknown, allowed: readonly T[], fallb
   return allowed.includes(v as T) ? (v as T) : fallback
 }
 
-function palette(v: unknown, d: Palette): Palette {
+// Profiles from before 2.5.2 have no action color: their buttons were filled
+// with the accent, and stay that way.
+function palette(v: unknown, d: Palette, fill: (accent: string) => string): Palette {
   const p = obj(v)
   return {
     accent: color(p.accent, d.accent),
+    action: color(p.action, isHex(p.accent) ? fill(p.accent) : d.action),
     background: color(p.background, d.background),
     surface: color(p.surface, d.surface),
     text: color(p.text, d.text)

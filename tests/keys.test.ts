@@ -14,12 +14,14 @@ const ctrl = { ctrlKey: true }
 const ctrlShift = { ctrlKey: true, shiftKey: true }
 
 describe('isAppShortcut', () => {
-  it('claims tab, paging, mirror and focus shortcuts', () => {
+  it('claims tab, paging, connect, mirror and focus shortcuts', () => {
     expect(isAppShortcut(key('Tab', ctrl, 'Tab'))).toBe(true)
     expect(isAppShortcut(key('Tab', ctrlShift, 'Tab'))).toBe(true)
     expect(isAppShortcut(key('PageUp', ctrl, 'PageUp'))).toBe(true)
     expect(isAppShortcut(key('PageDown', ctrl, 'PageDown'))).toBe(true)
     expect(isAppShortcut(key('KeyM', ctrlShift, 'M'))).toBe(true)
+    expect(isAppShortcut(key('KeyA', ctrlShift, 'A'))).toBe(true)
+    expect(isAppShortcut(key('KeyE', ctrlShift, 'E'))).toBe(true)
     expect(isAppShortcut(key('KeyF', ctrlShift, 'F'))).toBe(true)
   })
 
@@ -28,6 +30,8 @@ describe('isAppShortcut', () => {
     expect(isAppShortcut(key('PageUp', {}, 'PageUp'))).toBe(false) // plain PageUp (less, vim)
     expect(isAppShortcut(key('PageUp', ctrlShift, 'PageUp'))).toBe(false)
     expect(isAppShortcut(key('KeyM', ctrl, 'm'))).toBe(false) // Ctrl+M = Enter
+    expect(isAppShortcut(key('KeyA', ctrl, 'a'))).toBe(false) // start of the line
+    expect(isAppShortcut(key('KeyE', ctrl, 'e'))).toBe(false) // end of the line
     expect(isAppShortcut(key('KeyF', ctrl, 'f'))).toBe(false) // Ctrl+F (readline forward)
     expect(isAppShortcut(key('KeyF', { ...ctrlShift, altKey: true }, 'F'))).toBe(false)
   })

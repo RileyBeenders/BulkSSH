@@ -1,4 +1,4 @@
-// Safety net for commands sent to many devices at once: a broadcast, or a
+// Safety net for commands sent to many devices at once: a
 // line typed while keystrokes are mirrored. Matching commands need an extra
 // confirmation. This is a heuristic list, not a sandbox.
 

@@ -4,10 +4,12 @@ import { app, BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInv
 import type { DeviceAuth, DeviceInput, LoginSecrets } from '@shared/device'
 import { MAX_COMMAND_LENGTH, type ConnectRequest } from '@shared/session'
 import { MAX_PROFILE_BYTES, parseProfile, serializeProfile, type Appearance } from '@shared/profile'
+import type { CreatorFont } from '@shared/creator'
 import type { TerminalTheme } from '@shared/terminalTheme'
 import type { ReleaseNotes } from '@shared/whatsNew'
 import type { CredentialStore } from './credentialStore'
 import type { DeviceStore } from './deviceStore'
+import type { LayoutStore } from './layoutStore'
 import type { ProfileStore } from './profileStore'
 import type { SessionManager } from './sessionManager'
 import type { TabStore } from './tabStore'
@@ -19,6 +21,7 @@ export interface IpcDeps {
   win: BrowserWindow
   devices: DeviceStore
   tabs: TabStore
+  layouts: LayoutStore
   sessions: SessionManager
   settings: SettingsStore
   credentials: CredentialStore
@@ -26,6 +29,8 @@ export interface IpcDeps {
   terminalTheme: () => Promise<TerminalTheme>
   profiles: ProfileStore
   setAppearance: (appearance: Appearance) => void
+  isDark: () => boolean
+  creatorFonts: () => Promise<CreatorFont[]>
   // Notes to show once after an update; empty on every other start.
   whatsNew: ReleaseNotes[]
 }
@@ -61,10 +66,11 @@ export function registerIpc(deps: IpcDeps): void {
   handle('update:install', (version: unknown) => updater.install(requireString(version, 'version')))
 
   handle('theme:terminal', () => deps.terminalTheme())
+  handle('theme:creatorFonts', () => deps.creatorFonts())
 
   const { profiles, setAppearance } = deps
   const profileState = () => {
-    setAppearance(profiles.active().appearance)
+    setAppearance(profiles.appearance())
     return profiles.state()
   }
   handle('profiles:get', () => profiles.state())
@@ -81,8 +87,16 @@ export function registerIpc(deps: IpcDeps): void {
     return profileState()
   })
   handle('profiles:previewAppearance', (v: unknown) =>
-    setAppearance(v === 'light' || v === 'dark' || v === 'system' ? v : profiles.active().appearance)
+    setAppearance(v === 'light' || v === 'dark' || v === 'system' ? v : profiles.appearance())
   )
+  // Switches between light and dark. Back at what the profile asks for, the
+  // choice is dropped, so that following Windows goes on by itself.
+  handle('profiles:toggleMode', () => {
+    const next = deps.isDark() ? 'light' : 'dark'
+    setAppearance(profiles.active().appearance)
+    profiles.setMode((deps.isDark() ? 'dark' : 'light') === next ? null : next)
+    return profileState()
+  })
   handle('profiles:import', async () => {
     const { filePaths } = await dialog.showOpenDialog(win, {
       title: 'Import profile',
@@ -143,7 +157,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
 
   // Every change answers with the new state.
-  const { tabs } = deps
+  const { tabs, layouts } = deps
   handle('tabs:get', () => tabs.state())
   handle('tabs:create', (name: unknown, ids: unknown) => {
     if (!isIdList(ids)) throw new Error('Invalid device list')
@@ -156,12 +170,31 @@ export function registerIpc(deps: IpcDeps): void {
   })
   handle('tabs:close', (id: unknown) => {
     tabs.close(requireString(id, 'tab'))
+    layouts.forgetTab(id as string)
     return tabs.state()
   })
   handle('tabs:move', (ids: unknown, tabId: unknown) => {
     if (!isIdList(ids)) throw new Error('Invalid device list')
     tabs.move(ids, requireString(tabId, 'tab'))
     return tabs.state()
+  })
+
+  // Terminal layouts, answering with the new state too.
+  const tabExists = (id: unknown): id is string => tabs.state().tabs.some((t) => t.id === id)
+  handle('layouts:get', () => layouts.state())
+  handle('layouts:choose', (tabIds: unknown, choice: unknown) => {
+    if (!isIdList(tabIds) || !tabIds.every(tabExists)) throw new Error('Tab not found')
+    layouts.choose(tabIds, choice)
+    return layouts.state()
+  })
+  handle('layouts:save', (name: unknown, root: unknown, tabId: unknown, id: unknown) => {
+    if (tabId !== null && !tabExists(tabId)) throw new Error('Tab not found')
+    layouts.save(name, root, tabId, id === undefined ? undefined : requireString(id, 'layout'))
+    return layouts.state()
+  })
+  handle('layouts:delete', (id: unknown) => {
+    layouts.delete(requireString(id, 'layout'))
+    return layouts.state()
   })
 
   // The renderer only learns *whether* a secret is saved, never the secret.

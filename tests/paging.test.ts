@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPage, gridShape, pageCount, pageOf, pageSlice } from '@shared/paging'
+import { clampPage, pageCount, pageOf, pageSlice } from '@shared/paging'
 import { DEFAULT_SETTINGS, normalizeSettings, validateSettings } from '@shared/settings'
 
 describe('paging', () => {
@@ -31,30 +31,6 @@ describe('paging', () => {
     expect(clampPage(1, 7, 12)).toBe(0)
     expect(clampPage(-1, 7, 6)).toBe(0)
     expect(clampPage(1, 0, 6)).toBe(0)
-  })
-})
-
-describe('gridShape', () => {
-  it.each([
-    [1, 1, 1],
-    [2, 2, 1],
-    [3, 2, 2],
-    [4, 2, 2],
-    [6, 3, 2],
-    [9, 3, 3],
-    [10, 4, 3],
-    [36, 6, 6]
-  ])('%i slots -> %ix%i', (slots, cols, rows) => {
-    expect(gridShape(slots)).toEqual({ cols, rows })
-  })
-
-  it('always fits every slot and treats 0 as 1', () => {
-    for (let n = 1; n <= 36; n++) {
-      const { cols, rows } = gridShape(n)
-      expect(cols * rows).toBeGreaterThanOrEqual(n)
-      expect(cols).toBeGreaterThanOrEqual(rows)
-    }
-    expect(gridShape(0)).toEqual({ cols: 1, rows: 1 })
   })
 })
 

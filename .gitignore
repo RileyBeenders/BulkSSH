@@ -16,3 +16,6 @@ id_ecdsa*
 
 # Host key for the local dev SSH server (npm run dev:ssh)
 .dev-ssh/
+
+# Licensed for personal use only: never publish them
+/fonts/

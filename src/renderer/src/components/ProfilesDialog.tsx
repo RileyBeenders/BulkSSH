@@ -111,8 +111,8 @@ function Swatch({ profile }: { profile: SavedProfile }): React.JSX.Element {
   )
   return (
     <span className="swatch" aria-hidden="true">
-      {half(profile.light)}
-      {half(profile.dark)}
+      {profile.appearance !== 'dark' && half(profile.light)}
+      {profile.appearance !== 'light' && half(profile.dark)}
     </span>
   )
 }

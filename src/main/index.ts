@@ -3,10 +3,12 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, safeStorage, session as electronSession, shell } from 'electron'
 import { AppStateStore } from './appState'
 import { readConsoleTheme } from './consoleTheme'
+import { readCreatorFonts } from './creatorFonts'
 import { CredentialStore } from './credentialStore'
 import { DeviceStore } from './deviceStore'
 import { registerIpc } from './ipc'
 import { KnownHosts } from './knownHosts'
+import { LayoutStore } from './layoutStore'
 import { ProfileStore } from './profileStore'
 import { TabStore } from './tabStore'
 import { RELEASES_PAGE } from './releases'
@@ -142,12 +144,13 @@ app.whenReady().then(() => {
   const setAppearance = (appearance: Appearance): void => {
     nativeTheme.themeSource = appearance
   }
-  setAppearance(profiles.active().appearance)
+  setAppearance(profiles.appearance())
   const win = createWindow(profiles.active())
   const appState = new AppStateStore(join(userData, 'app-state.json'))
   const whatsNew = whatsNewOnStart(userData, appState)
   const devices = new DeviceStore(join(userData, 'devices.json'))
   const tabs = new TabStore(join(userData, 'tabs.json'))
+  const layouts = new LayoutStore(join(userData, 'layouts.json'))
   const settings = new SettingsStore(join(userData, 'settings.json'))
   // OS-encrypted (DPAPI on Windows); only ciphertext reaches the disk.
   const credentials = new CredentialStore(join(userData, 'credentials.json'), {
@@ -182,7 +185,11 @@ app.whenReady().then(() => {
   })
   const terminalTheme = () => readConsoleTheme(nativeTheme.shouldUseDarkColors)
   nativeTheme.on('updated', () => void terminalTheme().then((theme) => send('theme:terminalChanged', theme)))
-  registerIpc({ win, devices, tabs, sessions, settings, credentials, updater, terminalTheme, profiles, setAppearance, whatsNew })
+  const isDark = (): boolean => nativeTheme.shouldUseDarkColors
+  // The project's own folder only when running from source: it isn't in a build.
+  const fontFolders = [join(userData, 'fonts'), ...(app.isPackaged ? [] : [join(app.getAppPath(), 'fonts')])]
+  const creatorFonts = () => readCreatorFonts(fontFolders)
+  registerIpc({ win, devices, tabs, layouts, sessions, settings, credentials, updater, terminalTheme, profiles, setAppearance, isDark, creatorFonts, whatsNew })
   if (settings.get().askUpdatesOnStart) void updater.check(true)
 })
 

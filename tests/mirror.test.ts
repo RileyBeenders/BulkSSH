@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTerminalReport, mirrorTargets } from '@shared/mirror'
+import { isTerminalReport, mirrorStatus, mirrorTargets } from '@shared/mirror'
 
 describe('mirrorTargets', () => {
   const live = new Set(['a', 'b', 'c'])
@@ -19,6 +19,16 @@ describe('mirrorTargets', () => {
 
   it('returns nothing when nothing else is checked', () => {
     expect(mirrorTargets('a', new Set(['a']), isLive)).toEqual([])
+  })
+})
+
+describe('mirrorStatus', () => {
+  it('says who receives, or why nobody does', () => {
+    expect(mirrorStatus('web-01', 2, 3)).toBe('Typing in web-01 also goes to 2 devices')
+    expect(mirrorStatus(null, 1, 1)).toBe('Typing in a terminal also goes to 1 device')
+    expect(mirrorStatus('web-01', 0, 0)).toBe('Not mirroring: no device besides web-01 is ticked.')
+    expect(mirrorStatus(null, 0, 0)).toBe('Not mirroring: no device is ticked.')
+    expect(mirrorStatus('web-01', 0, 2)).toContain('aren’t connected')
   })
 })
 

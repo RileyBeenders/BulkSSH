@@ -138,3 +138,8 @@ export function maskFrames(direction: Direction, s: Stage, part: 'reveal' | 'cov
     }
   })
 }
+
+// The scale at which a mark of this size fills the middle of the window and
+// always fits.
+export const markScale = (window: { width: number; height: number }, mark: { width: number; height: number }): number =>
+  Math.min((window.width * 0.78) / mark.width, (window.height * 0.26) / mark.height)

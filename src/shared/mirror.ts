@@ -9,6 +9,14 @@ export function mirrorTargets(
   return [...checked].filter((id) => id !== driverId && isLive(id))
 }
 
+// What to tell the user while mirroring is on. `receiving` counts the devices
+// that get what is typed in `driver`; `ticked` those that are ticked besides it.
+export function mirrorStatus(driver: string | null, receiving: number, ticked: number): string {
+  if (receiving > 0) return `Typing in ${driver ?? 'a terminal'} also goes to ${receiving} device${receiving === 1 ? '' : 's'}`
+  if (ticked > 0) return 'Not mirroring: the ticked devices aren’t connected.'
+  return driver ? `Not mirroring: no device besides ${driver} is ticked.` : 'Not mirroring: no device is ticked.'
+}
+
 // xterm.js reports some things back through the same channel as keystrokes:
 // replies to queries the remote program sent (cursor position, device
 // attributes, mode reports, OSC color queries), focus in/out, and mouse
