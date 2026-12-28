@@ -1,5 +1,6 @@
-/* Glass Tile, the design of rileybeenders.com, for a dense desktop app:
-   rounded tiles on a pale ground, floating glass bars, one cobalt accent.
+/* The structure follows Apple's design language (.claude/design/apple-design.md):
+   a thin black bar over a quiet sub-nav, flat surfaces told apart by color and
+   hairlines, pills for actions, and one shadow, only for what floats.
    Everything is derived from four seeds (paper, white, ink, accent), so a new
    palette only has to set those. Light and dark follow Windows. */
 
@@ -24,7 +25,11 @@
   --tint-mix: 8%;
   --soft-mix: 22%;
   --line-mix: 10%;
-  --bloom: 0.85;
+
+  /* The top bar is black in every palette. */
+  --nav: #000000;
+  --on-nav: #ffffff;
+  --nav-ok: #6cc48e;
 
   /* Set from the PC's Command Prompt theme. */
   --term-bg: #0c0c0c;
@@ -38,7 +43,8 @@
   --tint: color-mix(in srgb, var(--accent) var(--tint-mix), var(--white));
   --accent-soft: color-mix(in srgb, var(--accent) var(--soft-mix), var(--white));
   --line: color-mix(in srgb, var(--ink) var(--line-mix), transparent);
-  --glass: color-mix(in srgb, var(--white) 72%, transparent);
+  --pearl: color-mix(in srgb, var(--ink) 5%, var(--white));
+  --press: color-mix(in srgb, var(--ink) 9%, var(--white));
 
   --font: 'Instrument Sans Variable', system-ui, 'Segoe UI', sans-serif;
   /* Small notes only: numbers, addresses, counts, status. Never sentences. */
@@ -46,21 +52,20 @@
   /* Commands and their output. */
   --code: 'Cascadia Mono', Consolas, monospace;
 
-  --r-sm: 10px;
-  --r: 14px;
-  --r-lg: 20px;
-  --r-bar: 24px;
+  /* sm: rows, compact buttons. r: buttons, fields. lg: cards. pill: actions. */
+  --r-sm: 8px;
+  --r: 11px;
+  --r-lg: 18px;
   --pill: 999px;
-  --gap: 10px;
+  --gap: 12px;
   --sidebar: 300px;
+  --nav-height: 44px;
+  --sub-nav-height: 52px;
 
-  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
-    0 8px 24px -14px color-mix(in srgb, var(--ink) 12%, transparent);
-  --shadow: 0 2px 6px color-mix(in srgb, var(--ink) 6%, transparent),
-    0 18px 40px -14px color-mix(in srgb, var(--ink) 16%, transparent);
-  --shadow-lg: 0 10px 30px color-mix(in srgb, var(--ink) 12%, transparent),
-    0 40px 90px color-mix(in srgb, var(--ink) 18%, transparent);
+  /* The only shadow, for dialogs and menus. Never on cards, buttons or text. */
+  --shadow: 3px 5px 30px rgb(0 0 0 / 0.22);
 
+  /* A critically damped spring: quick to start, settles without bouncing. */
   --ease: cubic-bezier(0.22, 0.9, 0.28, 1);
 
   font-family: var(--font);
@@ -92,12 +97,8 @@
     --tint-mix: 13%;
     --soft-mix: 30%;
     --line-mix: 12%;
-    --bloom: 0.6;
 
-    /* Ink is light here, so shadows are drawn in black instead. */
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.6);
-    --shadow: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px -14px rgb(0 0 0 / 0.7);
-    --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.5), 0 40px 90px rgb(0 0 0 / 0.6);
+    --shadow: 3px 5px 30px rgb(0 0 0 / 0.6);
 
     color-scheme: dark;
   }
@@ -153,58 +154,68 @@ button {
   min-height: 32px;
   padding: 0 14px;
   font: inherit;
-  font-weight: 500;
   white-space: nowrap;
   color: var(--ink);
-  background: var(--white);
-  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
-  border-radius: var(--pill);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--pearl);
+  border: 1px solid transparent;
+  border-radius: var(--r);
   cursor: pointer;
   transition:
-    background-color 0.15s var(--ease),
-    border-color 0.15s var(--ease),
-    color 0.15s var(--ease),
-    transform 0.15s var(--ease);
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    transform 0.25s var(--ease);
 }
 
 button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--tint);
+  background: var(--press);
 }
 
+/* Every button answers the press at once, and springs back. */
 button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.95);
+  transition-duration: 0.08s;
 }
 
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
-  box-shadow: none;
 }
 
+/* The pill means "this does the main thing here". */
 button.primary {
+  padding: 0 16px;
   background: var(--accent-fill);
-  border-color: transparent;
+  border-radius: var(--pill);
   color: var(--on-accent);
 }
 
 button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-fill) 88%, var(--ink));
-}
-
-button.primary:not(:disabled) {
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent-fill) 90%, var(--ink));
 }
 
 button.danger-button {
   background: var(--err-fill);
-  border-color: transparent;
+  border-radius: var(--pill);
   color: #fff;
 }
 
 button.danger-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--err-fill) 86%, var(--ink));
+  background: color-mix(in srgb, var(--err-fill) 88%, var(--ink));
+}
+
+/* Quiet actions, as text. */
+button.link {
+  padding: 0 10px;
+  background: transparent;
+  color: var(--accent);
+}
+
+button.link:hover:not(:disabled) {
+  background: var(--tint);
+}
+
+button.link:disabled {
+  color: var(--muted);
 }
 
 .icon {
@@ -216,12 +227,12 @@ input:not([type='checkbox'], [type='radio']),
 select {
   font: inherit;
   min-width: 0;
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 0 14px;
   color: var(--ink);
   background: var(--white);
   border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-  border-radius: var(--r-sm);
+  border-radius: var(--r);
   transition: border-color 0.15s var(--ease);
 }
 
@@ -232,7 +243,7 @@ input::placeholder {
 
 input:not([type='checkbox'], [type='radio']):focus,
 select:focus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline: 1px solid var(--accent);
   outline-offset: 0;
   border-color: var(--accent);
 }
@@ -240,8 +251,8 @@ select:focus {
 input[type='checkbox'],
 input[type='radio'] {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   margin: 0;
 }
 
@@ -271,106 +282,42 @@ input[type='radio'] {
   color: var(--muted);
 }
 
-/* Layout: tiles on the ground, with the bloom behind them. */
+/* Layout: edge to edge. Neighbors differ in surface, with a hairline between. */
 
 .shell {
-  position: relative;
-  isolation: isolate;
   display: grid;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--gap);
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
-  padding: var(--gap);
 }
 
-.shell::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--bloom);
-  background:
-    radial-gradient(46% 42% at 18% 0%, var(--accent-soft) 0%, transparent 70%),
-    radial-gradient(40% 36% at 78% 0%, var(--tint) 0%, transparent 72%);
-}
-
-.devices {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 14px 12px 12px;
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.devices-header {
+.tab-strip,
+.sub-nav {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-  margin: 0 2px 10px 6px;
+  min-width: 0;
 }
 
-.devices-header h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.bulk-actions {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.bulk-actions button {
-  flex: 1;
-  min-height: 30px;
-  padding: 0 8px;
-  font-size: 13px;
-}
-
-.sidebar-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: auto;
-  padding: 10px 0 0 6px;
-  border-top: 1px solid var(--line);
-}
-
-.sidebar-footer > .muted {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-footer button {
-  flex: none;
-  min-height: 30px;
-  font-size: 13px;
-}
-
-.sidebar-footer button[aria-label] {
-  width: 30px;
-  padding: 0;
-}
-
-/* Tabs */
+/* The top bar: tabs, and what belongs to the whole app */
 
 .tab-strip {
-  grid-column: 1 / -1;
-  order: -1;
-  display: flex;
-  align-items: center;
   gap: 4px;
-  min-width: 0;
+  height: var(--nav-height);
+  padding: 0 12px;
+  background: var(--nav);
+  color: var(--on-nav);
+}
+
+.tab-strip :focus-visible {
+  outline-color: var(--on-nav);
+  outline-offset: -2px;
+}
+
+.tab-strip button,
+.tab-strip button:hover:not(:disabled) {
+  background: transparent;
+  color: inherit;
 }
 
 .tabs {
@@ -385,27 +332,24 @@ input[type='radio'] {
   flex: 0 1 auto;
   min-width: 52px;
   max-width: 200px;
-  border-radius: var(--pill);
-  color: var(--muted);
-  transition: background-color 0.15s var(--ease);
+  border-radius: var(--r-sm);
+  color: color-mix(in srgb, var(--on-nav) 72%, var(--nav));
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease);
 }
 
 .tab:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--on-nav);
 }
 
 .tab.active {
-  background: var(--white);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--on-nav) 18%, var(--nav));
+  color: var(--on-nav);
 }
 
 .tab button {
-  min-height: 30px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: inherit;
+  min-height: 28px;
 }
 
 .tab [role='tab'] {
@@ -414,12 +358,13 @@ input[type='radio'] {
   justify-content: flex-start;
   gap: 7px;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
   font-size: 13px;
 }
 
 .tab [role='tab']:not(:only-child) {
-  padding-right: 32px;
+  padding-right: 30px;
 }
 
 .tab .name {
@@ -431,34 +376,161 @@ input[type='radio'] {
 .tab .live {
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--ok);
+  color: var(--nav-ok);
 }
 
 .tab .close {
   position: absolute;
   top: 4px;
-  right: 6px;
-  width: 22px;
-  min-height: 22px;
+  right: 5px;
+  width: 20px;
+  min-height: 20px;
   padding: 0;
-  border-radius: var(--pill);
-  opacity: 0.55;
+  border-radius: 50%;
+  opacity: 0.6;
 }
 
-.tab .close:is(:hover, :focus-visible) {
+.tab .close .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tab-strip .tab .close:is(:hover, :focus-visible) {
   opacity: 1;
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--on-nav) 20%, transparent);
 }
 
-.new-tab {
+.tab-strip .nav-button {
   flex: none;
-  width: 30px;
-  min-height: 30px;
+  width: 32px;
+  min-height: 28px;
   padding: 0;
-  border-color: transparent;
+  border-radius: var(--r-sm);
+  color: color-mix(in srgb, var(--on-nav) 80%, var(--nav));
+}
+
+.tab-strip .nav-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-nav) 14%, var(--nav));
+  color: var(--on-nav);
+}
+
+/* The sub-nav: where you are on the left, what you can do on the right */
+
+.sub-nav {
+  container-type: inline-size;
+  gap: 10px;
+  height: var(--sub-nav-height);
+  padding: 0 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sub-nav h2 {
+  flex: 0 1 auto;
+  min-width: 3ch;
+  margin: 0 8px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.sub-nav > button {
+  flex: none;
+}
+
+/* On the ground, a plain button needs the surface to stand out. */
+:is(.sub-nav, .broadcast-bar) > button:not(.primary, .link, .list-toggle, .on) {
+  background: var(--white);
+  border-color: var(--line);
+}
+
+:is(.sub-nav, .broadcast-bar) > button:not(.primary, .link, .list-toggle, .on):hover {
+  background: var(--press);
+}
+
+.sub-nav > button.link {
+  margin-right: -6px;
+}
+
+.sub-nav > button.primary {
+  margin-left: 6px;
+}
+
+.sub-nav .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-nav .counts {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+@container (max-width: 1000px) {
+  .sub-nav .counts,
+  .sub-nav .pager .muted {
+    display: none;
+  }
+}
+
+.list-toggle {
+  width: 32px;
+  padding: 0;
+}
+
+.list-toggle:not(:hover) {
   background: transparent;
-  box-shadow: none;
-  color: var(--muted);
+}
+
+.list-toggle[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* Device list */
+
+.devices {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  background: var(--white);
+  border-right: 1px solid var(--line);
+}
+
+.devices-header h2 {
+  margin: 4px 0 8px 8px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.devices > p {
+  margin: 8px;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: auto -12px -12px;
+  padding: 10px 12px 10px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-footer > .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-footer button {
+  flex: none;
+  font-size: 13px;
 }
 
 /* Right-click menu */
@@ -473,10 +545,11 @@ input[type='radio'] {
   margin: 0;
   padding: 5px;
   list-style: none;
-  background: var(--white);
+  background: color-mix(in srgb, var(--white) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid var(--line);
   border-radius: var(--r);
-  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
+  box-shadow: var(--shadow);
 }
 
 .menu li {
@@ -493,14 +566,13 @@ input[type='radio'] {
   border: 0;
   border-radius: var(--r-sm);
   background: none;
-  box-shadow: none;
   font-size: 13px;
-  font-weight: 500;
   text-align: left;
 }
 
 .menu button:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--accent-fill);
+  color: var(--on-accent);
   outline: none;
 }
 
@@ -509,7 +581,6 @@ input[type='radio'] {
 }
 
 .menu .hint {
-  font-weight: 400;
   color: var(--muted);
 }
 
@@ -519,8 +590,11 @@ input[type='radio'] {
   background: var(--line);
 }
 
+/* Solid: glass on glass would be hard to read. */
 .menu.sub {
   position: absolute;
+  background: var(--white);
+  backdrop-filter: none;
   top: -6px;
   left: calc(100% + 2px);
   max-width: 260px;
@@ -549,14 +623,19 @@ input[type='radio'] {
 
 .shell[data-list='right'] .devices {
   order: 1;
+  border-right: 0;
+  border-left: 1px solid var(--line);
 }
 
 [data-bar='top'] .broadcast-bar {
   order: -2;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
 }
 
 [data-bar='top'] .broadcast-results {
   order: -1;
+  margin: var(--gap) var(--gap) 0;
 }
 
 [data-bar='hidden'] .broadcast-bar:not(.forced) {
@@ -565,6 +644,12 @@ input[type='radio'] {
 
 [data-density='compact'] {
   --gap: 6px;
+  --nav-height: 36px;
+  --sub-nav-height: 42px;
+}
+
+[data-density='compact'] .sub-nav h2 {
+  font-size: 17px;
 }
 
 [data-density='compact'] .device-list li {
@@ -586,8 +671,12 @@ input[type='radio'] {
   flex: 1 1 0;
 }
 
-[data-density='compact'] :is(.toolbar, .broadcast-bar) {
-  padding: 3px;
+[data-density='compact'] .broadcast-bar {
+  padding-block: 6px;
+}
+
+[data-density='compact'] .command-field input:not([type='checkbox'], [type='radio']) {
+  min-height: 32px;
 }
 
 [data-density='compact'] .tile-header {
@@ -595,29 +684,14 @@ input[type='radio'] {
 }
 
 [data-density='compact'] .screen {
-  margin: 0 3px 3px;
-  padding: 4px 2px 3px 7px;
+  padding: 5px 3px 4px 10px;
 }
-
-.list-toggle {
-  width: 32px;
-  padding: 0;
-}
-
-.toolbar .list-toggle {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--muted);
-}
-
-/* Device list */
 
 .device-list {
   list-style: none;
   flex: 0 1 auto;
-  margin: 0 -4px 10px;
-  padding: 2px 4px;
+  margin: 0 -4px;
+  padding: 2px 4px 10px;
   overflow-y: auto;
 }
 
@@ -626,7 +700,7 @@ input[type='radio'] {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--r-sm);
   cursor: pointer;
   --row: var(--white);
@@ -696,18 +770,18 @@ input[type='radio'] {
   pointer-events: auto;
 }
 
+/* Round controls, for acting on one device */
 .row-actions button,
 .tile-header button {
-  width: 26px;
-  min-height: 26px;
+  width: 28px;
+  min-height: 28px;
   padding: 0;
+  border-radius: var(--pill);
 }
 
 .row-actions button:not(.primary),
 .tile-header button:not(.primary) {
   background: transparent;
-  border-color: transparent;
-  box-shadow: none;
   color: var(--ink-soft);
 }
 
@@ -753,33 +827,8 @@ input[type='radio'] {
 .workspace {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
   min-width: 0;
   min-height: 0;
-}
-
-.toolbar,
-.broadcast-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px;
-  background: color-mix(in srgb, var(--white) 66%, transparent);
-  border: 1px solid var(--line);
-  border-radius: var(--r-bar);
-  box-shadow: var(--shadow-sm);
-}
-
-.toolbar .muted {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.toolbar > .muted:last-child {
-  padding-right: 12px;
-  font-family: var(--mono);
-  font-size: 11px;
 }
 
 .pager {
@@ -791,20 +840,16 @@ input[type='radio'] {
 .pager button {
   min-width: 32px;
   padding: 0 8px;
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
   color: var(--muted);
 }
 
-.pager button:hover:not(:disabled) {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+.pager button:not(:hover, .current) {
+  background: transparent;
 }
 
 .pager button.current,
 .pager button.current:hover {
-  background: var(--tint);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
   font-weight: 600;
 }
@@ -818,6 +863,7 @@ input[type='radio'] {
   display: grid;
   gap: var(--gap);
   min-height: 0;
+  padding: var(--gap);
 }
 
 .tile {
@@ -830,21 +876,18 @@ input[type='radio'] {
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .tile.active {
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 1px var(--accent),
-    var(--shadow-sm);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .tile-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 7px 5px 14px;
+  padding: 5px 8px 5px 16px;
   font-size: 13px;
   white-space: nowrap;
   user-select: none;
@@ -856,7 +899,7 @@ input[type='radio'] {
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 /* In narrow tiles the status text gives way before the name does. */
@@ -869,6 +912,8 @@ input[type='radio'] {
 
 .tile-header button {
   flex: none;
+  width: 26px;
+  min-height: 26px;
 }
 
 /* Small tiles: the dot already shows the status, so words and then the
@@ -881,7 +926,7 @@ input[type='radio'] {
 
 @container (max-width: 230px) {
   .tile-header {
-    padding-left: 10px;
+    padding-inline: 10px 4px;
     gap: 6px;
   }
 
@@ -899,7 +944,7 @@ input[type='radio'] {
 }
 
 .tile-header button + button {
-  margin-left: -5px;
+  margin-left: -6px;
 }
 
 .status {
@@ -919,14 +964,12 @@ input[type='radio'] {
   color: var(--err);
 }
 
-/* The screen sits inside the tile, one corner step down. */
+/* The terminal is what matters: it fills the card to its edges. */
 .screen {
   flex: 1;
   min-height: 0;
-  margin: 0 5px 5px;
-  padding: 8px 4px 6px 10px;
+  padding: 10px 6px 8px 16px;
   background: var(--term-bg);
-  border-radius: var(--r);
   overflow: hidden;
 }
 
@@ -948,17 +991,50 @@ input[type='radio'] {
 
 .empty {
   flex: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.empty > .icon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  color: var(--faint);
+  stroke-width: 0.7;
+}
+
+.empty h3 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.022em;
+}
+
+.empty p {
+  max-width: 44ch;
+  margin: 0 0 14px;
+  font-size: 17px;
+  line-height: 1.47;
   color: var(--muted);
-  border: 1px dashed color-mix(in srgb, var(--ink) 16%, transparent);
-  border-radius: var(--r-lg);
+}
+
+.empty button {
+  min-height: 40px;
+  padding: 0 22px;
+  font-size: 15px;
 }
 
 .focus-view {
   flex: 1;
   display: flex;
   min-height: 0;
+  padding: var(--gap);
 }
 
 .focus-view .tile {
@@ -971,7 +1047,7 @@ input[type='radio'] {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 0 0 6px 6px;
+  margin: 0 0 6px 10px;
 }
 
 .send-to-actions .muted {
@@ -979,16 +1055,9 @@ input[type='radio'] {
 }
 
 .send-to-actions button {
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 9px;
-  font-size: 12px;
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.send-to-actions button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-size: 13px;
 }
 
 .device-list .send-to {
@@ -1002,9 +1071,7 @@ input[type='radio'] {
 
 .tile.mirror-driver {
   border-color: var(--mirror-fill);
-  box-shadow:
-    0 0 0 1px var(--mirror-fill),
-    var(--shadow-sm);
+  box-shadow: 0 0 0 1px var(--mirror-fill);
 }
 
 .badge {
@@ -1021,7 +1088,17 @@ input[type='radio'] {
   color: var(--on-mirror);
 }
 
-/* Broadcast */
+/* The command bar, along the bottom (or top) edge */
+
+.broadcast-bar {
+  container-type: inline-size;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+}
 
 .mirror-toggle {
   flex: none;
@@ -1030,7 +1107,6 @@ input[type='radio'] {
 .mirror-toggle.on,
 .mirror-toggle.on:hover:not(:disabled) {
   background: var(--mirror-fill);
-  border-color: transparent;
   color: var(--on-mirror);
   font-weight: 600;
 }
@@ -1047,19 +1123,46 @@ input[type='radio'] {
 
 .mirror-info.live {
   color: var(--mirror);
-  font-weight: 500;
+  font-weight: 600;
+}
+
+/* The device count on the button says it too when there is no room. */
+@container (max-width: 620px) {
+  .mirror-info:not(.live) {
+    display: none;
+  }
 }
 
 .broadcast-form {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   flex: 1 1 320px;
+  min-width: 260px;
+}
+
+.broadcast-form button {
+  min-height: 36px;
+  padding: 0 18px;
+}
+
+.command-field {
+  position: relative;
+  flex: 1;
   min-width: 0;
 }
 
-.broadcast-form input:not([type='checkbox'], [type='radio']) {
-  flex: 1;
-  min-height: 32px;
+.command-field .icon {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.command-field input:not([type='checkbox'], [type='radio']) {
+  width: 100%;
+  padding-left: 38px;
   font-family: var(--code);
   font-size: 13px;
   border-radius: var(--pill);
@@ -1068,12 +1171,13 @@ input[type='radio'] {
 .broadcast-results {
   display: flex;
   flex-direction: column;
+  flex: none;
   max-height: 35vh;
+  margin: 0 var(--gap) var(--gap);
   overflow: hidden;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .broadcast-results header {
@@ -1092,6 +1196,7 @@ input[type='radio'] {
 .broadcast-results header button[aria-label='Close results'] {
   width: 28px;
   padding: 0;
+  border-radius: var(--pill);
 }
 
 .broadcast-results .command {
@@ -1234,8 +1339,7 @@ input[type='radio'] {
   overflow-y: auto;
   padding: 8px 12px;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r);
 }
 
 .delete-list {
@@ -1322,19 +1426,17 @@ input[type='radio'] {
   place-items: center;
   padding: 16px;
   overflow-y: auto;
-  background: rgb(8 12 20 / 0.45);
-  backdrop-filter: blur(6px);
-  animation: fade-in 0.16s var(--ease);
+  background: rgb(0 0 0 / 0.4);
+  animation: fade-in 0.2s var(--ease);
 }
 
 .modal {
   width: min(480px, 100%);
-  padding: 22px 24px;
+  padding: 28px;
   background: var(--white);
-  border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
-  animation: rise 0.2s var(--ease);
+  box-shadow: var(--shadow);
+  animation: materialize 0.32s var(--ease);
 }
 
 /* Next to the app instead of over it, to see changes as you make them. */
@@ -1343,7 +1445,6 @@ input[type='radio'] {
   padding: var(--gap);
   overflow: hidden;
   background: transparent;
-  backdrop-filter: none;
 }
 
 /* Never on top of the device list, so its place shows too. */
@@ -1355,13 +1456,19 @@ input[type='radio'] {
   width: min(400px, 100%);
   overflow-y: auto;
   padding-bottom: 0;
+  border: 1px solid var(--line);
+  animation-name: from-side;
+}
+
+.shell[data-list='right'] .modal-backdrop.side .modal {
+  --from: -32px;
 }
 
 .actions.sticky {
   position: sticky;
   bottom: 0;
-  margin: 0 -24px;
-  padding: 12px 24px;
+  margin: 0 -28px;
+  padding: 14px 28px;
   background: var(--white);
   border-top: 1px solid var(--line);
 }
@@ -1372,36 +1479,44 @@ input[type='radio'] {
   }
 }
 
-@keyframes rise {
+@keyframes materialize {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    filter: blur(6px);
+    transform: scale(0.95);
+  }
+}
+
+@keyframes from-side {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 32px));
   }
 }
 
 .modal h3 {
-  margin: 0 0 14px;
-  font-size: 20px;
+  margin: 0 0 16px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .form label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
+  font-weight: 600;
 }
 
-.form label > input {
+.form label :is(input, select, .num) {
   font-weight: 400;
 }
 
@@ -1439,17 +1554,23 @@ input[type='radio'] {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  padding: 10px 14px 12px;
-  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
-  border-radius: var(--r);
+  padding: 14px 16px 16px;
+  background: var(--paper);
+  border: 0;
+  border-radius: var(--r-lg);
 }
 
+/* Floated, so it sits inside the group instead of on its edge. */
 .form legend {
-  padding: 0 6px;
-  margin-left: -6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
+  float: left;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.form fieldset button:not(.primary, .danger-button) {
+  background: var(--white);
 }
 
 .form .row.wrap {
@@ -1523,9 +1644,9 @@ input[type='color']::-webkit-color-swatch {
 .form .profile-card {
   position: relative;
   gap: 6px;
-  padding: 8px 8px 9px;
+  padding: 8px 8px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-lg);
   color: var(--ink);
   cursor: pointer;
 }
@@ -1570,7 +1691,7 @@ input[type='color']::-webkit-color-swatch {
   height: 52px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: calc(var(--r) - 4px);
+  border-radius: calc(var(--r-lg) - 8px);
 }
 
 .swatch .half {
@@ -1615,8 +1736,139 @@ p.errors {
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* The answers to a dialog are pills: one filled, the others outlined. */
+.actions button {
+  min-height: 36px;
+  padding: 0 20px;
+  border-radius: var(--pill);
+}
+
+.actions button:not(.primary, .danger-button) {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.actions button:not(.primary, .danger-button):hover:not(:disabled) {
+  background: var(--tint);
+}
+
+/* The creator theme (src/shared/creator.ts), after welcome-rb-design.md: a
+   white bar over warm paper, heavy tight headings, and sticker colors that
+   only ever decorate. */
+
+:root[data-creator] {
+  --nav: var(--white);
+  --on-nav: var(--ink);
+  --nav-ok: var(--ok);
+}
+
+[data-creator] .tab-strip {
+  border-bottom: 1px solid var(--line);
+}
+
+[data-creator] .tab.active {
+  background: color-mix(in srgb, var(--on-nav) 7%, var(--nav));
+}
+
+[data-creator] :is(.sub-nav h2, .modal h3, .empty h3) {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+[data-creator] button.primary:active:not(:disabled) {
+  background: #005bab;
+}
+
+[data-creator] .tab [role='tab']::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--sticker);
+}
+
+[data-creator] .tab {
+  --sticker: #62aef0;
+}
+
+[data-creator] .tab:nth-child(5n + 2) {
+  --sticker: #ff64c8;
+}
+
+[data-creator] .tab:nth-child(5n + 3) {
+  --sticker: #2a9d99;
+}
+
+[data-creator] .tab:nth-child(5n + 4) {
+  --sticker: #dd5b00;
+}
+
+[data-creator] .tab:nth-child(5n + 5) {
+  --sticker: #d6b6f6;
+}
+
+/* Going into it and out of it (CreatorTransition.tsx). The scene is a layer of
+   its own, over the pictures of the two looks, and its script does the moving. */
+
+.creator-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  view-transition-name: creator-scene;
+}
+
+.creator-scene .veil {
+  position: absolute;
+  inset: 0;
+  animation: fade-in 0.8s ease;
+}
+
+.creator-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* For screen readers; it is drawn on the canvas. */
+.creator-scene p {
+  position: absolute;
+  margin: 0;
+  opacity: 0;
+}
+
+/* The new look has to be there at once, for its colors to be read. */
+[data-creator-fog] * {
+  transition: none !important;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(creator-scene) {
+  display: none;
+}
+
+/* Leaving, the old look is what shrinks, so it lies on top. */
+[data-creator-fog='off']::view-transition-old(root) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .menu {
+    background: var(--white);
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

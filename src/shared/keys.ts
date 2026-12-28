@@ -16,11 +16,19 @@ export interface KeyLike {
 //   Ctrl+Tab / Ctrl+Shift+Tab    next/previous tab, as in a browser
 //   Ctrl+Shift+M                 toggle mirroring
 //   Ctrl+Shift+F                 toggle focus view
+//   Ctrl+Alt+Shift+1 / 0         creator theme on/off (hidden; see creator.ts)
 export function isAppShortcut(e: KeyLike): boolean {
+  if (creatorShortcut(e)) return true
   if (!e.ctrlKey || e.altKey || e.metaKey) return false
   if (e.key === 'Tab') return true
   if (!e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown')) return true
   return e.shiftKey && (e.code === 'KeyM' || e.code === 'KeyF')
+}
+
+// By key position, since Shift changes what the digit types.
+export function creatorShortcut(e: KeyLike): 'on' | 'off' | null {
+  if (!e.ctrlKey || !e.altKey || !e.shiftKey || e.metaKey) return null
+  return e.code === 'Digit1' ? 'on' : e.code === 'Digit0' ? 'off' : null
 }
 
 // Clipboard keys, following Windows Terminal / PuTTY conventions:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipboardAction, isAppShortcut, type KeyLike } from '@shared/keys'
+import { clipboardAction, creatorShortcut, isAppShortcut, type KeyLike } from '@shared/keys'
 
 const key = (code: string, mods: Partial<KeyLike> = {}, k = ''): KeyLike => ({
   key: k,
@@ -30,6 +30,23 @@ describe('isAppShortcut', () => {
     expect(isAppShortcut(key('KeyM', ctrl, 'm'))).toBe(false) // Ctrl+M = Enter
     expect(isAppShortcut(key('KeyF', ctrl, 'f'))).toBe(false) // Ctrl+F (readline forward)
     expect(isAppShortcut(key('KeyF', { ...ctrlShift, altKey: true }, 'F'))).toBe(false)
+  })
+})
+
+describe('creatorShortcut', () => {
+  const all = { ctrlKey: true, altKey: true, shiftKey: true }
+
+  it('needs all three modifiers, and goes by the key rather than what it types', () => {
+    expect(creatorShortcut(key('Digit1', all, '!'))).toBe('on')
+    expect(creatorShortcut(key('Digit0', all, ')'))).toBe('off')
+    expect(isAppShortcut(key('Digit1', all, '!'))).toBe(true)
+  })
+
+  it('leaves everything close to it to the device', () => {
+    expect(creatorShortcut(key('Digit2', all, '@'))).toBeNull()
+    for (const off of ['ctrlKey', 'altKey', 'shiftKey'] as const) {
+      expect(isAppShortcut(key('Digit1', { ...all, [off]: false }, '1'))).toBe(false)
+    }
   })
 })
 

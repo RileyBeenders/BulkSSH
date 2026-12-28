@@ -1,20 +1,30 @@
-// Line icons on a 16×16 grid, drawn in the text color.
+// Light, rounded line icons on a 16×16 grid, drawn in the text color.
+const circle = (x: number, y: number, r: number): string =>
+  `M${x + r} ${y}a${r} ${r} 0 1 1-${2 * r} 0 ${r} ${r} 0 0 1 ${2 * r} 0z`
+
 const PATHS = {
-  play: 'M5 3.2v9.6L12.6 8z',
-  stop: 'M4.5 4.5h7v7h-7z',
-  edit: 'M3 13l.6-2.8 7-7a1.5 1.5 0 0 1 2.2 2.2l-7 7zM9.4 4.4l2.2 2.2',
+  play: 'M5.2 3.4v9.2L12.4 8z',
+  stop: 'M4.7 4.7h6.6v6.6H4.7z',
+  edit: 'M13 8.8v2.9a1.8 1.8 0 0 1-1.8 1.8H4.3a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 4.3 3h2.9M6.6 9.4l.4-1.9 5-5a1.06 1.06 0 0 1 1.5 1.5l-5 5z',
   close: 'M4 4l8 8M12 4l-8 8',
-  download: 'M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10',
-  expand: 'M9.5 3H13v3.5M13 3 9 7M6.5 13H3V9.5M3 13l4-4',
-  collapse: 'M13 6.5H9.5V3M9.5 6.5l4-4M3 9.5h3.5V13M6.5 9.5l-4 4',
-  left: 'M9.8 3.5 5.3 8l4.5 4.5',
-  right: 'M6.2 3.5 10.7 8l-4.5 4.5',
+  trash:
+    'M2.8 4.3h10.4M6 4.1V3.2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v.9M4 4.3l.5 8a1.4 1.4 0 0 0 1.4 1.3h4.2a1.4 1.4 0 0 0 1.4-1.3l.5-8M6.7 6.9v4.2M9.3 6.9v4.2',
+  download:
+    'M8 2v7.4M5.4 6.8 8 9.4l2.6-2.6M5 5.6h-.6A1.6 1.6 0 0 0 2.8 7.2v4.7a1.6 1.6 0 0 0 1.6 1.6h7.2a1.6 1.6 0 0 0 1.6-1.6V7.2a1.6 1.6 0 0 0-1.6-1.6H11',
+  expand: 'M9.6 2.8h3.6v3.6M13 3 9.2 6.8M6.4 13.2H2.8V9.6M3 13l3.8-3.8',
+  collapse: 'M12.8 6.8H9.2V3.2M9.4 6.6l3.8-3.8M3.2 9.2h3.6v3.6M6.6 9.4l-3.8 3.8',
+  left: 'M9.8 3.2 5 8l4.8 4.8',
+  right: 'M6.2 3.2 11 8l-4.8 4.8',
   plus: 'M8 3v10M3 8h10',
-  sidebar: 'M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2zM6.5 2.5v11',
-  sliders: 'M2.5 5h5M11.5 5h2M9.5 3v4M2.5 11h2M8.5 11h5M6.5 9v4',
+  sidebar: 'M2 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM6.2 3v10M3.6 5.4h1M3.6 7.2h1',
+  sliders: `M2 4h6.8M12.4 4H14M2 8h1.6M7.2 8H14M2 12h5.8M11.4 12H14${circle(10.6, 4, 1.8)}${circle(5.4, 8, 1.8)}${circle(9.6, 12, 1.8)}`,
   key: 'M7.2 8.8 13 3M11 5l1.8 1.8M9.3 6.7l1.4 1.4M7.6 11a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z',
+  prompt: 'M3.4 4.2 7.2 8l-3.8 3.8M8.6 11.8h4.2',
+  terminal: 'M1.8 5a2 2 0 0 1 2-2h8.4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3.8a2 2 0 0 1-2-2zM4.6 6.2 6.6 8l-2 1.8M8 10h2.8',
+  mirror:
+    'M5.2 5.2V4a1.6 1.6 0 0 1 1.6-1.6h5.2A1.6 1.6 0 0 1 13.6 4v5.2a1.6 1.6 0 0 1-1.6 1.6h-1.2M4 5.2h5.2a1.6 1.6 0 0 1 1.6 1.6V12a1.6 1.6 0 0 1-1.6 1.6H4A1.6 1.6 0 0 1 2.4 12V6.8A1.6 1.6 0 0 1 4 5.2z',
   settings:
-    'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2'
+    'M6.73 3.42L6.93 1.79L9.07 1.79L9.27 3.42L10.34 3.87L11.64 2.86L13.14 4.36L12.13 5.66L12.58 6.73L14.21 6.93L14.21 9.07L12.58 9.27L12.13 10.34L13.14 11.64L11.64 13.14L10.34 12.13L9.27 12.58L9.07 14.21L6.93 14.21L6.73 12.58L5.66 12.13L4.36 13.14L2.86 11.64L3.87 10.34L3.42 9.27L1.79 9.07L1.79 6.93L3.42 6.73L3.87 5.66L2.86 4.36L4.36 2.86L5.66 3.87zM10.1 8a2.1 2.1 0 1 1-4.2 0 2.1 2.1 0 0 1 4.2 0z'
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -27,12 +37,12 @@ export function Icon({ name }: { name: IconName }): React.JSX.Element {
     <svg
       className="icon"
       viewBox="0 0 16 16"
-      width="14"
-      height="14"
+      width="16"
+      height="16"
       aria-hidden="true"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={filled ? 1 : 1.5}
+      strokeWidth={filled ? 1.4 : 1.25}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

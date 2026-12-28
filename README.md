@@ -30,9 +30,9 @@ Versions `2.A.X` add one feature at a time (`A` is the feature, `X` its revision
 ## Quick start
 
 1. **+ Add**: enter one or more addresses (add `:port` if it isn't 22), a username, and password or key login. Tick **The server also asks for…** if it needs more than one.
-2. Devices connect straight away and appear as tiles. **Connect all** and **Disconnect all** sit at the top of the device list.
+2. Devices connect straight away and appear as tiles. **Connect all** and **Disconnect all** are at the top right.
 3. Tick devices in the list to choose which ones get **Mirror** keystrokes and **Run on N** broadcasts (the bottom bar).
-4. **Edit list** (bottom left) selects several devices to delete at once. **⚙** opens settings.
+4. **Edit list** (bottom left) selects several devices to delete at once. **⚙** (top right) opens settings.
 
 | Keys | Does |
 | --- | --- |
