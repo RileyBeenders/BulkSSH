@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -18,10 +18,15 @@ const [standard, dev] = BUILT_IN_PROFILES
 const plain = ({ id: _id, builtIn: _builtIn, ...p }: (typeof BUILT_IN_PROFILES)[number]) => p
 
 describe('built-in profiles', () => {
-  it('are valid, and Default, Dev and Deployment', () => {
-    expect(BUILT_IN_PROFILES.map((p) => p.name)).toEqual(['Default', 'Dev', 'Deployment'])
+  it('are valid, and Default, Dev, Programmer and Deployment', () => {
+    expect(BUILT_IN_PROFILES.map((p) => p.name)).toEqual(['Default', 'Dev', 'Programmer', 'Deployment'])
     for (const p of BUILT_IN_PROFILES) expect(normalizeProfile(p)).toEqual(plain(p))
   })
+})
+
+it('gives Programmer the colors of Default', () => {
+  const programmer = BUILT_IN_PROFILES.find((p) => p.id === 'programmer')!
+  expect([programmer.light, programmer.dark]).toEqual([standard.light, standard.dark])
 })
 
 describe('profile files', () => {
@@ -46,6 +51,14 @@ describe('profile files', () => {
       layout: { sidebar: 'middle', pageSize: 0 }
     })
     expect(parseProfile(text)).toEqual({ ...plain(standard), name: 'Unnamed profile' })
+  })
+
+  it('keep their button color when they are from before there was one', () => {
+    const colors = { background: '#ffffff', surface: '#ffffff', text: '#000000' }
+    const old = normalizeProfile({ name: 'Old', light: { accent: '#2457e6', ...colors }, dark: { accent: '#6a93ff', ...colors } })
+    expect(old.light.action).toBe('#2457e6')
+    expect(old.dark.action).toBe('#4a67b3')
+    expect(old.style).toBe('calm')
   })
 
   it('refuse other files and newer formats', () => {
@@ -102,6 +115,35 @@ describe('ProfileStore', () => {
     expect(store.state().profiles).toHaveLength(BUILT_IN_PROFILES.length + 1)
     store.delete('dev')
     store.delete(id)
-    expect(store.state()).toEqual({ activeId: 'default', profiles: BUILT_IN_PROFILES })
+    expect(store.state()).toEqual({ activeId: 'default', mode: null, profiles: BUILT_IN_PROFILES })
+  })
+
+  it('remembers light or dark per profile, apart from the profile itself', () => {
+    const store = new ProfileStore(path)
+    expect(store.appearance()).toBe('system')
+    store.setMode('light')
+    expect(store.active()).toEqual(standard)
+    store.select('dev')
+    expect([store.state().mode, store.appearance()]).toEqual([null, 'dark'])
+    store.select('default')
+    expect(new ProfileStore(path).appearance()).toBe('light')
+    store.setMode(null)
+    expect(new ProfileStore(path).appearance()).toBe('system')
+  })
+
+  it('lets the editor and deleting overrule that choice', () => {
+    const store = new ProfileStore(path)
+    const { id } = store.save({ ...dev, name: 'Mine' })
+    store.setMode('light')
+    store.save({ ...dev, name: 'Mine' }, id)
+    expect(store.appearance()).toBe('dark')
+    store.setMode('light')
+    store.delete(id)
+    expect(readFileSync(path, 'utf8')).not.toContain(id)
+  })
+
+  it('ignores damaged light and dark choices', () => {
+    writeFileSync(path, JSON.stringify({ activeId: 'dev', modes: { dev: 'pink', gone: 'dark' } }))
+    expect(new ProfileStore(path).state().mode).toBeNull()
   })
 })

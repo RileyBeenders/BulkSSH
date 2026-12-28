@@ -1,22 +1,34 @@
-import { clamp, front, glyph, noise, smooth, type Direction, type Front, type Stage } from './front'
+import { clamp, front, glyph, markScale, noise, smooth, type Direction, type Front, type Stage } from './front'
 import type { TextPatch } from './textPatches'
+import { FRAME_WEIGHT, framePoints, noiseLetter, weightOf, wordmark, type Letter, type Placed, type Wordmark } from './wordmark'
 
-// Everything the creator theme's arrival and exit draw over the app: the root
-// shell, the message, the fog and the scrambled text in it.
+// Everything the creator theme's arrival and exit draw over the app: the
+// message, the fog and the scrambled text in it.
 
 const CODE_FONT = "'Cascadia Mono', Consolas, monospace"
-const GREEN = '#4dff9a'
-const LOG = ['$ ssh rb@bulkssh', 'key accepted', '$ ./welcome --theme creator']
+
+// Ice-blue light. `glyphs` are the bits of code in the fog, dim and bright;
+// `scramble` is for text on dark and on light.
+const LIGHT = {
+  mark: '#c4f3ff',
+  glow: '#22c3f3',
+  raw: '#2791b4',
+  dark: '3 11 18',
+  haze: '26 128 170',
+  core: '170 236 255',
+  glyphs: ['#4fcdf2', '#e4faff'],
+  scramble: ['#5cd3f6', '#08749b']
+}
 
 // When things happen, in milliseconds from the key press.
 export const TIMING = {
-  on: { dim: 800, message: 2500, letter: 165, fog: 5600, cross: 3500 },
+  on: { dim: 800, message: 650, letter: 110, fog: 4000, cross: 3500 },
   off: { dim: 700, message: 650, letter: 75, fog: 3500, cross: 5000 }
 } as const
 
 // How dark the app gets behind the message. It stays in sight.
-const VEIL_COLOR = [2, 6, 4]
-const VEIL_ALPHA = { on: 0.6, off: 0.72 }
+const VEIL_COLOR = [2, 5, 9]
+const VEIL_ALPHA = { on: 0.72, off: 0.72 }
 export const veilColor = (direction: Direction): string => `rgb(${VEIL_COLOR.join(' ')} / ${VEIL_ALPHA[direction]})`
 
 type Context = CanvasRenderingContext2D
@@ -33,19 +45,25 @@ function puff(rgb: string): HTMLCanvasElement {
 }
 
 export class Scene {
-  private readonly dark = puff('3 18 11')
-  private readonly green = puff('30 170 98')
-  private readonly light = puff('150 255 196')
+  private readonly dark = puff(LIGHT.dark)
+  private readonly haze = puff(LIGHT.haze)
+  private readonly core = puff(LIGHT.core)
+  private readonly mark: Wordmark
+  private readonly line: [number, number][]
   // Text of the look being left, and of the one arriving.
   leaving: TextPatch[] = []
   arriving: TextPatch[] = []
 
   constructor(
     private readonly c: Context,
-    private readonly stage: Stage,
+    // Follows the window until the fog sets off.
+    public stage: Stage,
     private readonly direction: Direction,
-    private readonly message: string
-  ) {}
+    message: string
+  ) {
+    this.mark = wordmark(message)
+    this.line = framePoints(this.mark.width)
+  }
 
   // `t` is the time since the start, `p` how far the fog has crossed (0 to 1).
   draw(t: number, p: number): void {
@@ -57,82 +75,114 @@ export class Scene {
       this.scramble(edge, t)
       this.fog(edge, t)
     }
-    if (this.direction === 'on') this.shell(t)
-    if (p < 1) this.letters(t, edge)
+    if (p < 1) this.message(t, edge)
     if (this.direction === 'off' && p > 0.93) this.spark((p - 0.93) / 0.07)
     c.globalAlpha = 1
   }
 
-  // The root shell in the top right corner.
-  private shell(t: number): void {
-    const { c, stage } = this
-    const alpha = t < 2700 ? smooth((t - 250) / 300) : 1 - 0.45 * smooth((t - 2700) / 500) - 0.55 * smooth((t - 4700) / 700)
-    if (alpha <= 0) return
-    const [w, h, line] = [318, 100, 25]
-    const [x, y] = [stage.width - w - 24, 116]
-    c.globalAlpha = alpha
-    c.fillStyle = '#020a06'
-    c.strokeStyle = '#14603a'
-    c.lineWidth = 1
-    c.beginPath()
-    c.roundRect(x + 0.5, y + 0.5, w, h, 11)
-    c.fill()
-    c.stroke()
-    c.font = `14px ${CODE_FONT}`
-    c.textAlign = 'left'
-    c.textBaseline = 'middle'
-    c.fillStyle = GREEN
-    let left = Math.floor((t - 500) / 30)
-    LOG.forEach((text, i) => {
-      if (left <= 0) return
-      const typed = text.slice(0, left)
-      const last = left < text.length + 9 || i === LOG.length - 1
-      left -= text.length + 9
-      const middle = y + 25 + i * line
-      c.fillText(typed, x + 18, middle)
-      const blinkOn = t < 2300 || Math.floor(t / 200) % 2 === 1
-      if (last && t < 2700 && blinkOn) c.fillRect(x + 20 + c.measureText(typed).width, middle - 9, 8, 17)
+  // The message: letters that settle out of noise while a line of light runs
+  // around them, until the fog takes both.
+  private message(t: number, edge: Front | null): void {
+    const { c, stage, mark } = this
+    const { message: from, letter: pace } = TIMING[this.direction]
+    if (t < from) return
+    const scale = markScale(stage, mark.outer)
+    const [left, top] = [(stage.width - mark.width * scale) / 2, stage.height / 2 - 50 * scale]
+    const tick = Math.floor(t / 60)
+    c.lineJoin = 'miter'
+    c.miterLimit = 12
+    c.lineCap = 'butt'
+    c.shadowColor = LIGHT.glow
+    // How much of the message is left at a point, and how far the fog has come.
+    const near = (x: number, y: number): number => (edge ? edge.passed(x, y) / stage.scale : -Infinity)
+    const remains = (d: number): number => 1 - clamp((d + 62) / 60)
+
+    this.frame(clamp((t - from) / (520 + mark.letters.length * pace)), left, top, scale, (x, y) => remains(near(x, y)))
+
+    // On top of all the glows, or each letter would be tinted by the next.
+    const solid: (() => void)[] = []
+    mark.letters.forEach((own, i) => {
+      if (t < from + noise(i) * 380) return
+      const settles = from + 520 + i * pace
+      const middle = left + (own.x + own.letter.width / 2) * scale
+      const d = near(middle, stage.height / 2)
+      const alpha = remains(d)
+      if (alpha <= 0) return
+      const raw = t < settles || noise(i + tick * 0.7) < clamp((d + 150) / 90)
+      c.globalAlpha = alpha
+      c.strokeStyle = t < settles ? LIGHT.raw : t < settles + 150 ? '#ffffff' : LIGHT.mark
+      c.shadowBlur = (t < settles ? 6 : t < settles + 150 ? 42 : 20) * Math.max(0.6, scale)
+      // Noise is squeezed or stretched to the room of the letter it stands for.
+      const letter = raw && !own.letter.tail ? noiseLetter(i * 17 + tick) : own.letter
+      this.stroke(own, letter, left, top, scale)
+      const color = c.strokeStyle
+      if (alpha === 1) {
+        solid.push(() => {
+          c.strokeStyle = color
+          this.stroke(own, letter, left, top, scale)
+        })
+      }
     })
+    c.shadowBlur = 0
+    c.globalAlpha = 1
+    for (const draw of solid) draw()
   }
 
-  // The message: noise that settles into words, and is taken by the fog.
-  private letters(t: number, edge: Front | null): void {
-    const { c, stage, message } = this
-    const { message: from, letter } = TIMING[this.direction]
-    if (t < from) return
-    const size = Math.min(104, stage.width / (message.length * 0.68))
-    c.font = `${size}px ${CODE_FONT}`
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    const step = c.measureText('W').width
-    const tick = Math.floor(t / 60)
-    const y = stage.height / 2
-    ;[...message].forEach((char, i) => {
-      if (char === ' ' || t < from + noise(i) * 380) return
-      const settles = from + 520 + i * letter
-      let x = stage.width / 2 + (i - (message.length - 1) / 2) * step
-      let [shown, color, alpha, scale] = [char, GREEN, 1, 1]
-      if (t < settles) [shown, color] = [glyph(i * 17 + tick), '#1c9c57']
-      else if (t < settles + 150) color = '#eafff2'
-      if (edge) {
-        const near = edge.passed(x, y) / stage.scale
-        if (noise(i + tick * 0.7) < clamp((near + 150) / 90)) shown = glyph(i * 17 + tick)
-        alpha = 1 - clamp((near + 62) / 60)
-        if (this.direction === 'off') {
-          const pull = smooth((near + 150) / 150)
-          x += (stage.width / 2 - x) * pull * 0.25
-          scale = 1 - pull * 0.35
-        }
+  private stroke({ x, letter: { width } }: Placed, letter: Letter, left: number, top: number, scale: number): void {
+    const { c } = this
+    // Clipping would cut the glow off, so the letter is made apart from it.
+    const [w, h] = [Math.ceil(width * scale), Math.ceil(106 * scale)]
+    const ratio = c.getTransform().a
+    const own = (this.scratch ??= document.createElement('canvas'))
+    own.width = w * ratio
+    own.height = h * ratio
+    const o = own.getContext('2d')!
+    o.scale((ratio * scale * width) / letter.width, ratio * scale)
+    o.beginPath()
+    o.rect(0, 0, letter.width, letter.tail ? 106 : 100)
+    o.clip()
+    o.lineWidth = weightOf(letter)
+    o.lineJoin = 'miter'
+    o.miterLimit = 12
+    o.strokeStyle = c.strokeStyle
+    o.stroke(new Path2D(letter.path))
+    c.drawImage(own, left + x * scale, top, w, h)
+  }
+  private scratch?: HTMLCanvasElement
+
+  // The line around the message, drawn from its open end like a trail of light.
+  private frame(drawn: number, left: number, top: number, scale: number, alphaAt: (x: number, y: number) => number): void {
+    const { c, line } = this
+    const end = Math.floor(smooth(drawn) * (line.length - 1))
+    if (end < 1) return
+    const at = (i: number): [number, number] => [left + line[i][0] * scale, top + line[i][1] * scale]
+    c.lineWidth = FRAME_WEIGHT * scale
+    c.strokeStyle = LIGHT.mark
+    // Stretches of the same strength are drawn as one, so no seams show.
+    let start = 0
+    let alpha = alphaAt(...at(0))
+    for (let i = 1; i <= end; i++) {
+      const next = alphaAt(...at(i))
+      if (i < end && Math.abs(next - alpha) < 0.02) continue
+      if (alpha > 0) {
+        c.globalAlpha = alpha
+        // Where it fades, glows would pile up at every joint.
+        c.shadowBlur = alpha > 0.98 ? 20 * Math.max(0.6, scale) : 0
+        c.beginPath()
+        c.moveTo(...at(start))
+        for (let k = start + 1; k <= i; k++) c.lineTo(...at(k))
+        c.stroke()
       }
-      if (alpha <= 0) return
-      c.globalAlpha = alpha
-      c.fillStyle = color
-      c.save()
-      c.translate(x, y)
-      c.scale(scale, scale)
-      c.fillText(shown, 0, 0)
-      c.restore()
-    })
+      start = i
+      alpha = next
+    }
+    if (drawn < 1) {
+      const [x, y] = at(end)
+      const r = 34 * scale
+      c.shadowBlur = 0
+      c.globalAlpha = 0.95 * alphaAt(x, y)
+      c.drawImage(this.core, x - r, y - r, r * 2, r * 2)
+    }
   }
 
   // Near the edge, characters turn to noise in the old look and settle out of
@@ -171,7 +221,7 @@ export class Scene {
           c.fillStyle = `rgb(${r} ${g} ${b})`
           c.fillRect(x - cell / 2 - 0.5, patch.y, cell + 1, patch.height)
           if (share < 0.5) continue
-          c.fillStyle = r * 0.3 + g * 0.59 + b * 0.11 < 128 ? '#2fd982' : '#0e8a4d'
+          c.fillStyle = r * 0.3 + g * 0.59 + b * 0.11 < 128 ? LIGHT.scramble[0] : LIGHT.scramble[1]
           c.globalAlpha = patch.opacity
           c.fillText(glyph(n * 31 + i * 7 + tick), x, middle)
         }
@@ -200,7 +250,7 @@ export class Scene {
       }
     }
     puffs(this.dark, 95, 1, -60, 100, 38, 76, 0.36)
-    puffs(this.green, 80, 300, -75, 95, 30, 72, 0.2)
+    puffs(this.haze, 80, 300, -75, 95, 30, 72, 0.2)
 
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -212,7 +262,7 @@ export class Scene {
         const along = (noise(500 + i * 2.9) + 0.01 * Math.sin(t / 700 + i) + 1) % 1
         const { x, y } = edge.at(along, (-95 + 225 * depth) * stage.scale)
         c.globalAlpha = strength * (0.25 + 0.65 * (1 - Math.abs(2 * depth - 1))) * (0.5 + 0.5 * noise(i + Math.floor(t / 110)))
-        c.fillStyle = noise(i * 5.1) > 0.8 ? '#d6ffe6' : '#35e287'
+        c.fillStyle = LIGHT.glyphs[noise(i * 5.1) > 0.8 ? 1 : 0]
         c.fillText(glyph(i * 7 + Math.floor(t / 90 + noise(i) * 9)), x, y)
       }
     }
@@ -223,7 +273,7 @@ export class Scene {
     const { c, stage } = this
     const r = (30 + 50 * p) * stage.scale
     c.globalAlpha = Math.sin(clamp(p) * Math.PI) * 0.8
-    c.drawImage(this.green, stage.width / 2 - r * 1.6, stage.height / 2 - r * 1.6, r * 3.2, r * 3.2)
-    c.drawImage(this.light, stage.width / 2 - r / 2, stage.height / 2 - r / 2, r, r)
+    c.drawImage(this.haze, stage.width / 2 - r * 1.6, stage.height / 2 - r * 1.6, r * 3.2, r * 3.2)
+    c.drawImage(this.core, stage.width / 2 - r / 2, stage.height / 2 - r / 2, r, r)
   }
 }

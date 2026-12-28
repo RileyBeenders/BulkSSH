@@ -1,22 +1,29 @@
 /* The structure follows Apple's design language (.claude/design/apple-design.md):
-   a thin black bar over a quiet sub-nav, flat surfaces told apart by color and
+   a thin bar over a quiet sub-nav, flat surfaces told apart by color and
    hairlines, pills for actions, and one shadow, only for what floats.
-   Everything is derived from four seeds (paper, white, ink, accent), so a new
-   palette only has to set those. Light and dark follow Windows. */
+   Everything is derived from five seeds (paper, white, ink, accent, action), so
+   a new palette only has to set those. Light and dark follow Windows.
+   What is below is the calm style, the Default profile's; the technical and
+   retro ones are at the end, and change type and finish only. */
 
 :root {
-  --paper: #f4f5f8;
+  --paper: #fbfbfb;
   --white: #ffffff;
-  --ink: #111318;
-  --accent: #2457e6;
-  --accent-fill: var(--accent);
-  --on-accent: #ffffff;
+  --ink: #0b2833;
+  /* Marks things: links, focus, what is current. */
+  --accent: #016a71;
+  /* Fills the main button. */
+  --action: #252525;
+  --on-action: #ffffff;
 
   /* Status colors, dark enough to read as text on a tile. */
-  --ok: #2a7348;
+  --ok: #016b1d;
   --warn: #8f5f00;
-  --err: #b93526;
+  --err: #a23544;
   --err-fill: #c0392b;
+  --ok-fill: #1a7f37;
+  --busy-fill: #f08c1a;
+  --on-busy: #231500;
   /* Mirroring is the one state that needs its own hue: it sends to many devices. */
   --mirror: #9c5c06;
   --mirror-fill: #f5a524;
@@ -26,10 +33,10 @@
   --soft-mix: 22%;
   --line-mix: 10%;
 
-  /* The top bar is black in every palette. */
-  --nav: #000000;
-  --on-nav: #ffffff;
-  --nav-ok: #6cc48e;
+  --nav: var(--paper);
+  --on-nav: var(--ink);
+  --nav-ok: var(--ok);
+  --rail: var(--paper);
 
   /* Set from the PC's Command Prompt theme. */
   --term-bg: #0c0c0c;
@@ -46,9 +53,14 @@
   --pearl: color-mix(in srgb, var(--ink) 5%, var(--white));
   --press: color-mix(in srgb, var(--ink) 9%, var(--white));
 
-  --font: 'Instrument Sans Variable', system-ui, 'Segoe UI', sans-serif;
+  /* The sans is for everything you operate, the serif for the few titles you read. */
+  --font: 'Hanken Grotesk Variable', system-ui, 'Segoe UI', sans-serif;
+  --display: 'Newsreader Variable', Georgia, serif;
+  --display-weight: 400;
+  --display-track: -0.01em;
+  --bold: 500;
   /* Small notes only: numbers, addresses, counts, status. Never sentences. */
-  --mono: 'Azeret Mono Variable', 'Cascadia Mono', Consolas, monospace;
+  --mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
   /* Commands and their output. */
   --code: 'Cascadia Mono', Consolas, monospace;
 
@@ -58,6 +70,10 @@
   --r-lg: 18px;
   --pill: 999px;
   --gap: 12px;
+  --side-pad: 12px;
+  --text: 14px;
+  --small: 13px;
+  --control: 32px;
   --sidebar: 300px;
   --nav-height: 44px;
   --sub-nav-height: 52px;
@@ -69,7 +85,7 @@
   --ease: cubic-bezier(0.22, 0.9, 0.28, 1);
 
   font-family: var(--font);
-  font-size: 14px;
+  font-size: var(--text);
   line-height: 1.4;
   color: var(--ink);
   background: var(--paper);
@@ -78,14 +94,15 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Lights down: the accent lightens for text, and every fill cuts deeper. */
+/* Lights down: the accent and the status colors lighten, to read as text. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0f1115;
-    --white: #181b22;
-    --ink: #eceef2;
-    --accent: #6a93ff;
-    --accent-fill: color-mix(in srgb, var(--accent) 70%, black);
+    --paper: #101415;
+    --white: #191e20;
+    --ink: #e6edee;
+    --accent: #4cc3cf;
+    --action: #e6edee;
+    --on-action: #111318;
 
     --ok: #6cc48e;
     --warn: #f0b24f;
@@ -151,7 +168,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: var(--control);
   padding: 0 14px;
   font: inherit;
   white-space: nowrap;
@@ -184,13 +201,13 @@ button:disabled {
 /* The pill means "this does the main thing here". */
 button.primary {
   padding: 0 16px;
-  background: var(--accent-fill);
+  background: var(--action);
   border-radius: var(--pill);
-  color: var(--on-accent);
+  color: var(--on-action);
 }
 
 button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-fill) 90%, var(--ink));
+  background: color-mix(in srgb, var(--action) 90%, var(--ink));
 }
 
 button.danger-button {
@@ -227,7 +244,7 @@ input:not([type='checkbox'], [type='radio']),
 select {
   font: inherit;
   min-width: 0;
-  min-height: 38px;
+  min-height: calc(var(--control) + 6px);
   padding: 0 14px;
   color: var(--ink);
   background: var(--white);
@@ -258,7 +275,7 @@ input[type='radio'] {
 
 .muted {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .grow {
@@ -286,7 +303,7 @@ input[type='radio'] {
 
 .shell {
   display: grid;
-  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  grid-template-columns: min(var(--sidebar), 36%) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
 }
@@ -307,6 +324,7 @@ input[type='radio'] {
   padding: 0 12px;
   background: var(--nav);
   color: var(--on-nav);
+  border-bottom: 1px solid var(--line);
 }
 
 .tab-strip :focus-visible {
@@ -344,8 +362,9 @@ input[type='radio'] {
 }
 
 .tab.active {
-  background: color-mix(in srgb, var(--on-nav) 18%, var(--nav));
+  background: color-mix(in srgb, var(--on-nav) 8%, var(--nav));
   color: var(--on-nav);
+  font-weight: var(--bold);
 }
 
 .tab button {
@@ -360,7 +379,7 @@ input[type='radio'] {
   min-width: 0;
   padding: 0 12px;
   border-radius: var(--r-sm);
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .tab [role='tab']:not(:only-child) {
@@ -431,8 +450,8 @@ input[type='radio'] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 21px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: var(--bold);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -442,12 +461,12 @@ input[type='radio'] {
 }
 
 /* On the ground, a plain button needs the surface to stand out. */
-:is(.sub-nav, .broadcast-bar) > button:not(.primary, .link, .list-toggle, .on) {
+.sub-nav > button:not(.primary, .link, .list-toggle, .on) {
   background: var(--white);
   border-color: var(--line);
 }
 
-:is(.sub-nav, .broadcast-bar) > button:not(.primary, .link, .list-toggle, .on):hover {
+.sub-nav > button:not(.primary, .link, .list-toggle, .on):hover {
   background: var(--press);
 }
 
@@ -472,8 +491,14 @@ input[type='radio'] {
 
 @container (max-width: 1000px) {
   .sub-nav .counts,
-  .sub-nav .pager .muted {
+  .sub-nav .pager .muted,
+  .layout-button span {
     display: none;
+  }
+
+  .sub-nav > .layout-button {
+    width: var(--control);
+    padding: 0;
   }
 }
 
@@ -496,15 +521,15 @@ input[type='radio'] {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px;
-  background: var(--white);
+  padding: var(--side-pad);
+  background: var(--rail);
   border-right: 1px solid var(--line);
 }
 
 .devices-header h2 {
   margin: 4px 0 8px 8px;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: var(--bold);
   letter-spacing: -0.02em;
 }
 
@@ -517,8 +542,8 @@ input[type='radio'] {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin: auto -12px -12px;
-  padding: 10px 12px 10px 20px;
+  margin: 0 calc(-1 * var(--side-pad)) calc(-1 * var(--side-pad));
+  padding: 10px var(--side-pad) 10px calc(var(--side-pad) + 8px);
   border-top: 1px solid var(--line);
 }
 
@@ -530,7 +555,7 @@ input[type='radio'] {
 
 .sidebar-footer button {
   flex: none;
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 /* Right-click menu */
@@ -566,13 +591,13 @@ input[type='radio'] {
   border: 0;
   border-radius: var(--r-sm);
   background: none;
-  font-size: 13px;
+  font-size: var(--small);
   text-align: left;
 }
 
 .menu button:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
-  background: var(--accent-fill);
-  color: var(--on-accent);
+  background: var(--action);
+  color: var(--on-action);
   outline: none;
 }
 
@@ -618,7 +643,7 @@ input[type='radio'] {
 }
 
 .shell[data-list='right'] {
-  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  grid-template-columns: minmax(0, 1fr) min(var(--sidebar), 36%);
 }
 
 .shell[data-list='right'] .devices {
@@ -627,64 +652,128 @@ input[type='radio'] {
   border-left: 1px solid var(--line);
 }
 
-[data-bar='top'] .broadcast-bar {
-  order: -2;
-  border-top: 0;
-  border-bottom: 1px solid var(--line);
-}
+/* Roomy is what the rest of this file describes. */
+/* Small windows have no room to be spacious. */
+@media (min-width: 1100px) and (min-height: 640px) {
+  [data-density='spacious'] {
+    --gap: 16px;
+    --side-pad: 18px;
+    --text: 15px;
+    --small: 14px;
+    --control: 36px;
+    --nav-height: 50px;
+    --sub-nav-height: 64px;
+  }
 
-[data-bar='top'] .broadcast-results {
-  order: -1;
-  margin: var(--gap) var(--gap) 0;
-}
+  [data-density='spacious'] .sub-nav {
+    gap: 12px;
+    padding: 0 20px 0 18px;
+  }
 
-[data-bar='hidden'] .broadcast-bar:not(.forced) {
-  display: none;
+  [data-density='spacious'] .sub-nav h2 {
+    font-size: 23px;
+  }
+
+  [data-density='spacious'] .tab button {
+    min-height: 34px;
+  }
+
+  [data-density='spacious'] .tab .close {
+    top: 7px;
+    min-height: 20px;
+  }
+
+  [data-density='spacious'] .device-list li {
+    gap: 12px;
+    padding: 11px 12px;
+  }
+
+  [data-density='spacious'] .device-list .addr {
+    font-size: 12px;
+  }
+
+  [data-density='spacious'] .send-to-actions {
+    margin-bottom: 10px;
+  }
+
+  [data-density='spacious'] .tile-header {
+    --tile-button: 28px;
+    --tile-icon: 18px;
+    gap: 10px;
+    padding: 7px 12px 7px 20px;
+  }
+
+  [data-density='spacious'] .screen {
+    padding: 16px 10px 12px 20px;
+  }
+
 }
 
 [data-density='compact'] {
-  --gap: 6px;
-  --nav-height: 36px;
-  --sub-nav-height: 42px;
+  --gap: 5px;
+  --side-pad: 8px;
+  --text: 13px;
+  --small: 12px;
+  --control: 28px;
+  --nav-height: 34px;
+  --sub-nav-height: 38px;
+}
+
+[data-density='compact'] .sub-nav {
+  gap: 6px;
+  padding: 0 8px;
 }
 
 [data-density='compact'] .sub-nav h2 {
-  font-size: 17px;
+  font-size: 15px;
+}
+
+[data-density='compact'] .tab button {
+  min-height: 26px;
+}
+
+[data-density='compact'] .tab .close {
+  top: 3px;
+  min-height: 20px;
 }
 
 [data-density='compact'] .device-list li {
-  padding: 3px 8px;
+  padding: 3px 7px;
   gap: 7px;
 }
 
-[data-density='compact'] .device-list .label {
-  flex-direction: row;
-  align-items: baseline;
-  gap: 8px;
+[data-density='compact'] .row-connect {
+  min-height: 22px;
+  font-size: 11px;
 }
 
-[data-density='compact'] .device-list .name {
-  flex: 0 1 auto;
+[data-density='compact'] .row-actions {
+  --tile-button: 22px;
 }
 
+/* Not enough room to be of use; it shows when you point at the name. */
 [data-density='compact'] .device-list .addr {
-  flex: 1 1 0;
+  display: none;
 }
 
-[data-density='compact'] .broadcast-bar {
-  padding-block: 6px;
+[data-density='compact'] :is(.send-to-actions, .sidebar-footer) button {
+  min-height: 24px;
+  padding: 0 7px;
 }
 
-[data-density='compact'] .command-field input:not([type='checkbox'], [type='radio']) {
-  min-height: 32px;
+[data-density='compact'] .sidebar-footer {
+  padding-block: 5px;
 }
 
 [data-density='compact'] .tile-header {
-  padding-block: 2px;
+  --tile-button: 20px;
+  --tile-icon: 14px;
+  gap: 7px;
+  padding: 4px 6px 4px 10px;
 }
 
 [data-density='compact'] .screen {
-  padding: 5px 3px 4px 10px;
+  padding: 4px 2px 2px 8px;
 }
 
 .device-list {
@@ -703,16 +792,16 @@ input[type='radio'] {
   padding: 8px 10px;
   border-radius: var(--r-sm);
   cursor: pointer;
-  --row: var(--white);
+  --row: var(--rail);
 }
 
 .device-list li:hover {
-  --row: color-mix(in srgb, var(--ink) 5%, var(--white));
+  --row: color-mix(in srgb, var(--ink) 4%, var(--rail));
   background: var(--row);
 }
 
 .device-list li.selected {
-  --row: var(--tint);
+  --row: color-mix(in srgb, var(--ink) 8%, var(--rail));
   background: var(--row);
 }
 
@@ -741,7 +830,7 @@ input[type='radio'] {
 
 .device-list li.open .name {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 
 .saved-secret {
@@ -751,10 +840,78 @@ input[type='radio'] {
   color: var(--muted);
 }
 
-/* The buttons float over the end of the row, so names get the full width. */
+.row-end {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+/* One width for all three states, so that nothing moves between them. */
+.row-connect {
+  width: 7.4em;
+  min-height: 28px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: var(--bold);
+  color: #fff;
+}
+
+.row-connect.on {
+  background: var(--ok-fill);
+}
+
+.row-connect.off {
+  background: var(--err-fill);
+}
+
+.row-connect.busy {
+  background: var(--busy-fill);
+  color: var(--on-busy);
+  opacity: 1;
+}
+
+.row-connect.on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ok-fill) 86%, black);
+}
+
+.row-connect.off:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err-fill) 86%, black);
+}
+
+/* The dots come up one after the other; they always keep their room. */
+.dots i {
+  font-style: normal;
+  animation: dot 1.2s infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dot {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+
+  80%,
+  95% {
+    opacity: 0;
+  }
+}
+
+/* These float over the end of the name, so it gets the full width. */
 .row-actions {
   position: absolute;
-  inset: 0 6px 0 auto;
+  inset: 0 100% 0 auto;
+  padding-right: 4px;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -770,23 +927,25 @@ input[type='radio'] {
   pointer-events: auto;
 }
 
-/* Round controls, for acting on one device */
+/* Round controls, for acting on one device. In a tile they and their icons grow
+   with the header. */
 .row-actions button,
-.tile-header button {
-  width: 28px;
-  min-height: 28px;
+.tile-actions button {
+  flex: none;
+  width: var(--tile-button, 28px);
+  min-height: var(--tile-button, 28px);
   padding: 0;
   border-radius: var(--pill);
 }
 
-.row-actions button:not(.primary),
-.tile-header button:not(.primary) {
+.row-actions button,
+.tile-actions button {
   background: transparent;
   color: var(--ink-soft);
 }
 
-.row-actions button:not(.primary):hover,
-.tile-header button:not(.primary):hover {
+.row-actions button:hover,
+.tile-actions button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
 }
@@ -851,19 +1010,95 @@ input[type='radio'] {
 .pager button.current:hover {
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 
 .pager .muted {
   margin-left: 8px;
 }
 
-.grid {
+/* The terminals: pages next to each other on a strip that slides. */
+
+.terminals {
   flex: 1;
-  display: grid;
-  gap: var(--gap);
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  padding: var(--gap);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+}
+
+.strip.slides {
+  transition: transform 0.38s var(--ease);
+}
+
+/* Half the gap around the page and half around each zone make a whole one. */
+.page {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--gap) / 2);
+}
+
+.zones {
+  position: relative;
+  height: 100%;
+}
+
+.zone {
+  position: absolute;
+  padding: calc(var(--gap) / 2);
+}
+
+.zone > .tile {
+  height: 100%;
+}
+
+/* The slide bar works like a scroll bar: the thumb is as wide as one page's
+   share of all of them. */
+.slide-bar[type='range']:not([type='checkbox']) {
+  --bar: 8px;
+  flex: none;
+  width: calc(100% - 2 * var(--gap));
+  height: calc(var(--bar) + 8px);
+  min-height: 0;
+  margin: 0 var(--gap) calc(var(--gap) / 2);
+  appearance: none;
+  cursor: pointer;
+}
+
+.slide-bar[type='range']:not([type='checkbox']):focus:not(:focus-visible) {
+  outline: none;
+}
+
+.slide-bar::-webkit-slider-runnable-track {
+  height: var(--bar);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: var(--pill);
+}
+
+.slide-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: max(calc(100% / var(--pages)), 40px);
+  height: var(--bar);
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: var(--pill);
+  transition: background-color 0.2s var(--ease);
+}
+
+.slide-bar:is(:hover, :active)::-webkit-slider-thumb {
+  background: color-mix(in srgb, var(--ink) 48%, transparent);
 }
 
 .tile {
@@ -884,11 +1119,13 @@ input[type='radio'] {
 }
 
 .tile-header {
+  --tile-button: 24px;
+  --tile-icon: 16px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px 5px 16px;
-  font-size: 13px;
+  padding: 6px 8px 6px 16px;
+  font-size: var(--small);
   white-space: nowrap;
   user-select: none;
 }
@@ -898,7 +1135,7 @@ input[type='radio'] {
   min-width: 4ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
+  font-weight: var(--bold);
   letter-spacing: -0.015em;
 }
 
@@ -910,10 +1147,43 @@ input[type='radio'] {
   text-overflow: ellipsis;
 }
 
-.tile-header button {
+.tile-actions {
   flex: none;
-  width: 26px;
-  min-height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tile-actions .icon {
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+}
+
+/* The same green and red as the buttons in the device list, a little apart from
+   what acts on the tile itself. */
+.tile-actions .connect,
+.tile-actions .disconnect,
+.tile-actions .connect:hover:not(:disabled),
+.tile-actions .disconnect:hover:not(:disabled) {
+  margin-right: 4px;
+  background-color: var(--fill);
+  color: #fff;
+}
+
+.tile-actions .connect {
+  --fill: var(--ok-fill);
+}
+
+.tile-actions .disconnect {
+  --fill: var(--err-fill);
+}
+
+.tile-actions .connect:hover {
+  --fill: color-mix(in srgb, var(--ok-fill) 86%, black);
+}
+
+.tile-actions .disconnect:hover {
+  --fill: color-mix(in srgb, var(--err-fill) 86%, black);
 }
 
 /* Small tiles: the dot already shows the status, so words and then the
@@ -924,8 +1194,20 @@ input[type='radio'] {
   }
 }
 
+/* The mirroring badge needs the room more than the number and export. */
+@container (max-width: 290px) {
+  :root .tile .tile-header:has(.badge) {
+    padding-inline: 10px 4px;
+    gap: 5px;
+  }
+
+  .tile-header:has(.badge) :is(.num, .export) {
+    display: none;
+  }
+}
+
 @container (max-width: 230px) {
-  .tile-header {
+  :root .tile .tile-header {
     padding-inline: 10px 4px;
     gap: 6px;
   }
@@ -935,16 +1217,28 @@ input[type='radio'] {
   .tile-header .export {
     display: none;
   }
+
+  .tile-actions {
+    gap: 2px;
+  }
 }
 
 @container (max-width: 170px) {
   .tile-header .num {
     display: none;
   }
+
+  .tile-header .name {
+    min-width: 0;
+  }
 }
 
-.tile-header button + button {
-  margin-left: -6px;
+/* Only room for the buttons: closing has to stay possible. */
+@container (max-width: 130px) {
+  .tile-header .name,
+  .tile-header .grow {
+    display: none;
+  }
 }
 
 .status {
@@ -1010,10 +1304,11 @@ input[type='radio'] {
 
 .empty h3 {
   margin: 0;
-  font-size: 34px;
-  font-weight: 600;
+  font-size: 38px;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
   line-height: 1.1;
-  letter-spacing: -0.022em;
+  letter-spacing: var(--display-track);
 }
 
 .empty p {
@@ -1057,7 +1352,7 @@ input[type='radio'] {
 .send-to-actions button {
   min-height: 28px;
   padding: 0 9px;
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .device-list .send-to {
@@ -1088,198 +1383,80 @@ input[type='radio'] {
   color: var(--on-mirror);
 }
 
-/* The command bar, along the bottom (or top) edge */
-
-.broadcast-bar {
-  container-type: inline-size;
+/* Below the list, for all of its devices */
+.mirror-row {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 16px;
+  margin: auto calc(-1 * var(--side-pad)) 0;
+  padding: 10px var(--side-pad);
   border-top: 1px solid var(--line);
 }
 
-.mirror-toggle {
-  flex: none;
+.connect-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
 }
+
+.connect-row .connect-all {
+  flex: 1;
+}
+
+.disconnect-some {
+  width: var(--control);
+  padding: 0;
+}
+
+.mirror-row .mirror-toggle {
+  width: 100%;
+}
+
+.mirror-row p {
+  margin: 8px 8px 0;
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.mirror-row p.live {
+  color: var(--mirror);
+}
+
+/* Mirroring is on, but nothing is mirrored: an outline instead of the full
+   color, and a note that can't be missed. */
+.mirror-row p.waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-inline: 0;
+  padding: 8px 8px 8px 12px;
+  background: color-mix(in srgb, var(--mirror-fill) 16%, var(--rail));
+  border-radius: var(--r-sm);
+  color: var(--ink);
+}
+
+.mirror-row p.waiting button {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
 
 .mirror-toggle.on,
 .mirror-toggle.on:hover:not(:disabled) {
   background: var(--mirror-fill);
   color: var(--on-mirror);
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 
-.mirror-info {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.mirror-info.live {
+.mirror-toggle.on.waiting,
+.mirror-toggle.on.waiting:hover:not(:disabled) {
+  background: transparent;
+  border: 2px dashed var(--mirror-fill);
+  box-shadow: none;
   color: var(--mirror);
-  font-weight: 600;
 }
 
-/* The device count on the button says it too when there is no room. */
-@container (max-width: 620px) {
-  .mirror-info:not(.live) {
-    display: none;
-  }
-}
-
-.broadcast-form {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 320px;
-  min-width: 260px;
-}
-
-.broadcast-form button {
-  min-height: 36px;
-  padding: 0 18px;
-}
-
-.command-field {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-
-.command-field .icon {
-  position: absolute;
-  top: calc(50% - 8px);
-  left: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.command-field input:not([type='checkbox'], [type='radio']) {
-  width: 100%;
-  padding-left: 38px;
-  font-family: var(--code);
-  font-size: 13px;
-  border-radius: var(--pill);
-}
-
-.broadcast-results {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  max-height: 35vh;
-  margin: 0 var(--gap) var(--gap);
-  overflow: hidden;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-}
-
-.broadcast-results header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 8px 7px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.broadcast-results header button {
-  min-height: 28px;
-  font-size: 13px;
-}
-
-.broadcast-results header button[aria-label='Close results'] {
-  width: 28px;
-  padding: 0;
-  border-radius: var(--pill);
-}
-
-.broadcast-results .command {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--code);
-  font-size: 13px;
-}
-
-.broadcast-results .failed {
-  color: var(--err);
-}
-
-.broadcast-results ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-}
-
-.broadcast-results li + li {
-  border-top: 1px solid var(--line);
-}
-
-.broadcast-results summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 16px;
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.broadcast-results summary:hover {
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-}
-
-.broadcast-results summary:focus-visible {
-  outline-offset: -2px;
-}
-
-.broadcast-results summary .num {
-  width: 18px;
-  text-align: right;
-}
-
-.broadcast-results summary .name {
-  width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.broadcast-results .outcome {
-  width: 80px;
-  font-weight: 600;
-}
-
-.broadcast-results .pending .outcome {
-  color: var(--warn);
-  font-weight: 400;
-}
-
-.broadcast-results .success .outcome {
-  color: var(--ok);
-}
-
-.broadcast-results .failure .outcome {
-  color: var(--err);
-}
-
-.broadcast-results .preview {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--muted);
-  font-family: var(--code);
-  font-size: 12px;
-}
-
-.broadcast-results pre,
 .danger-command {
   margin: 0;
   font-family: var(--code);
@@ -1291,16 +1468,11 @@ input[type='radio'] {
   border-radius: var(--r-sm);
 }
 
-.broadcast-results pre {
-  margin: 2px 12px 10px 44px;
-  padding: 10px 12px;
-}
-
 /* Confirmation of risky commands */
 
 .danger-command {
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--small);
   outline: 2px solid var(--err-fill);
 }
 
@@ -1364,7 +1536,7 @@ input[type='radio'] {
   gap: 10px;
   align-items: baseline;
   padding: 2px 0;
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .delete-list .num {
@@ -1375,7 +1547,7 @@ input[type='radio'] {
 .delete-list .name,
 .host-preview .name {
   min-width: 90px;
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 
 .host-preview .tag {
@@ -1385,7 +1557,7 @@ input[type='radio'] {
 /* Updates */
 
 .updates {
-  font-size: 13px;
+  font-size: var(--small);
 }
 
 .update-row {
@@ -1408,7 +1580,7 @@ input[type='radio'] {
 .whats-new h4 {
   margin: 12px 0 4px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 
 .whats-new ul {
@@ -1496,10 +1668,11 @@ input[type='radio'] {
 
 .modal h3 {
   margin: 0 0 16px;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 27px;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
   line-height: 1.15;
-  letter-spacing: -0.022em;
+  letter-spacing: var(--display-track);
 }
 
 .form {
@@ -1512,8 +1685,8 @@ input[type='radio'] {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--small);
+  font-weight: var(--bold);
 }
 
 .form label :is(input, select, .num) {
@@ -1565,7 +1738,7 @@ input[type='radio'] {
   float: left;
   padding: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--bold);
   letter-spacing: -0.015em;
 }
 
@@ -1617,7 +1790,7 @@ input[type='color']::-webkit-color-swatch {
 
 .palette {
   display: grid;
-  grid-template-columns: 38px repeat(4, minmax(0, 1fr));
+  grid-template-columns: 38px repeat(5, minmax(0, 1fr));
   align-items: start;
   gap: 8px;
 }
@@ -1685,9 +1858,206 @@ input[type='color']::-webkit-color-swatch {
   color: var(--muted);
 }
 
+/* The list of shortcuts: one line each, with a faint rule between them */
+
+.shortcuts {
+  clear: both;
+  margin: 0;
+  font-size: var(--small);
+}
+
+.shortcuts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  white-space: nowrap;
+}
+
+.shortcuts > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.shortcuts dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.shortcuts .or {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.keys {
+  display: inline-flex;
+  gap: 3px;
+}
+
+kbd {
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  background: var(--white);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 4px;
+}
+
+/* Choosing and drawing a layout */
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepper button:not(.link) {
+  width: var(--control);
+  padding: 0;
+}
+
+.stepper output {
+  min-width: 2ch;
+  font-size: 17px;
+  font-weight: var(--bold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.profile-list.layouts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: none;
+}
+
+.form .layouts .profile-card {
+  background: var(--white);
+}
+
+.layout-picture {
+  position: relative;
+  height: 48px;
+}
+
+.layout-picture > span {
+  position: absolute;
+  padding: 1px;
+}
+
+.layout-picture > span::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--ink) 18%, var(--white));
+  border-radius: 2px;
+}
+
+.current .layout-picture > span::before {
+  background: var(--accent);
+}
+
+.modal.wide {
+  width: min(820px, 100%);
+}
+
+.layout-canvas {
+  position: relative;
+  height: min(420px, 50vh);
+  padding: 0;
+  background: var(--paper);
+  border-radius: var(--r);
+  user-select: none;
+}
+
+.layout-zone {
+  position: absolute;
+  padding: 4px;
+}
+
+.layout-zone > div {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--r-sm);
+}
+
+.layout-zone .number {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.layout-zone .tools {
+  display: flex;
+  gap: 2px;
+}
+
+.layout-zone .tools button {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+/* The buttons matter more than the number. */
+@container (max-height: 66px) {
+  .layout-zone .number {
+    display: none;
+  }
+}
+
+@container (max-width: 92px) {
+  .layout-zone .tools {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+.layout-divider {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+
+/* Wide enough to grab, drawn as the gap between two zones. */
+.layout-divider.row {
+  min-width: 12px;
+  translate: -6px 0;
+  cursor: col-resize;
+}
+
+.layout-divider.column {
+  min-height: 12px;
+  translate: 0 -6px;
+  cursor: row-resize;
+}
+
+.layout-divider::after {
+  content: '';
+  position: absolute;
+  inset: 4px 4px;
+  border-radius: 2px;
+}
+
+.layout-divider:is(:hover, :active, :focus-visible)::after {
+  background: var(--accent);
+}
+
+.layout-divider:focus-visible {
+  outline: none;
+}
+
 .swatch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   height: 52px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -1725,7 +2095,7 @@ input[type='color']::-webkit-color-swatch {
 .errors {
   margin: 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: var(--small);
   color: var(--err);
 }
 
@@ -1757,60 +2127,651 @@ p.errors {
   background: var(--tint);
 }
 
-/* The creator theme (src/shared/creator.ts), after welcome-rb-design.md: a
-   white bar over warm paper, heavy tight headings, and sticker colors that
-   only ever decorate. */
+/* The technical style (the Dev profile), after dev-design.md: outlines instead
+   of fills, one weight, and small mono labels that read like code comments. */
 
-:root[data-creator] {
-  --nav: var(--white);
-  --on-nav: var(--ink);
-  --nav-ok: var(--ok);
+:root[data-style='technical'] {
+  --font: 'Inter Variable', system-ui, 'Segoe UI', sans-serif;
+  --display: var(--font);
+  --display-track: -0.035em;
+  --mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
+  --bold: 400;
+  --outline: color-mix(in srgb, var(--ink) 25%, transparent);
 }
 
-[data-creator] .tab-strip {
-  border-bottom: 1px solid var(--line);
+[data-style='technical'] :is(.sub-nav .counts, .send-to-actions .muted, .status, .badge, .tag, .form legend, .palette > .muted) {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-[data-creator] .tab.active {
-  background: color-mix(in srgb, var(--on-nav) 7%, var(--nav));
+[data-style='technical'] :is(.mirror-row, .sidebar-footer, .form, .empty) button:not(.primary, .danger-button, .link, .list-toggle, .on, .current),
+[data-style='technical'] .sub-nav > button:not(.primary, .link, .list-toggle),
+[data-style='technical'] .actions button:not(.primary, .danger-button) {
+  background: transparent;
+  border-color: var(--outline);
+  border-radius: var(--pill);
+  color: var(--ink);
 }
 
-[data-creator] :is(.sub-nav h2, .modal h3, .empty h3) {
-  font-weight: 700;
-  letter-spacing: -0.03em;
+
+[data-style='technical'] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .actions) button:not(.primary, .danger-button, .on):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
-[data-creator] button.primary:active:not(:disabled) {
-  background: #005bab;
+[data-style='technical'] button.link {
+  color: var(--ink-soft);
 }
 
-[data-creator] .tab [role='tab']::before {
-  content: '';
-  flex: none;
-  width: 8px;
-  height: 8px;
+[data-style='technical'] .row-connect {
+  border-radius: var(--pill);
+}
+
+[data-style='technical'] .device-list .name {
+  color: var(--muted);
+}
+
+[data-style='technical'] .device-list li.open .name {
+  color: var(--ink);
+}
+
+[data-style='technical'] .tile.active {
+  box-shadow: none;
+}
+
+/* The retro style (the Programmer profile): Windows 7. A glass frame, crisp
+   gray edges with a light line inside them, and two-tone buttons. The only
+   gradients in the app are here, because that is what it looked like. */
+
+:root[data-style='retro'] {
+  --font: Consolas, 'Cascadia Mono', monospace;
+  --display: var(--font);
+  --display-track: 0;
+  --mono: Consolas, 'Cascadia Mono', monospace;
+  --bold: 700;
+  --rail: var(--white);
+  --edge: color-mix(in srgb, var(--ink) 38%, var(--white));
+  --shine: rgb(255 255 255 / 0.75);
+  --frame: color-mix(in srgb, var(--accent) 24%, var(--white));
+  --frame-quiet: color-mix(in srgb, var(--accent) 9%, var(--white));
+  --nav: var(--frame);
+  --gloss: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.2) 50%, transparent 50%);
+  --face: linear-gradient(
+    color-mix(in srgb, var(--ink) 3%, var(--white)) 50%,
+    color-mix(in srgb, var(--ink) 10%, var(--white)) 50%,
+    color-mix(in srgb, var(--ink) 14%, var(--white))
+  );
+  --face-hot: linear-gradient(
+    color-mix(in srgb, var(--accent) 10%, var(--white)) 50%,
+    color-mix(in srgb, var(--accent) 24%, var(--white)) 50%,
+    color-mix(in srgb, var(--accent) 30%, var(--white))
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-style='retro'] {
+    --shine: rgb(255 255 255 / 0.1);
+    --gloss: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.05) 50%, transparent 50%);
+  }
+}
+
+[data-style='retro'] .tab-strip {
+  align-items: flex-end;
+  background: var(--gloss), var(--nav);
+  border-bottom-color: var(--edge);
+}
+
+[data-style='retro'] .tab-strip > .nav-button {
+  align-self: center;
+}
+
+/* Tabs stand on the bar below, and the current one opens into it. */
+[data-style='retro'] .tab {
+  margin-bottom: -1px;
+  background: color-mix(in srgb, var(--white) 45%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 3px 3px 0 0;
+  color: var(--ink);
+}
+
+[data-style='retro'] .tab.active {
+  background: var(--paper);
+  border-bottom-color: var(--paper);
+}
+
+[data-style='retro'] :is(.sub-nav, .mirror-row, .sidebar-footer) {
+  background: linear-gradient(var(--paper), color-mix(in srgb, var(--accent) 7%, var(--paper)));
+}
+
+[data-style='retro'] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .send-to-actions, .empty) button:not(.link, .list-toggle, .danger-button, .on),
+[data-style='retro'] .actions button:not(.danger-button) {
+  background: var(--face);
+  border-color: var(--edge);
   border-radius: 3px;
-  background: var(--sticker);
+  box-shadow: inset 0 0 0 1px var(--shine);
+  color: var(--ink);
+}
+
+[data-style='retro'] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .send-to-actions, .empty, .actions) button:not(.link, .list-toggle, .danger-button, .on):is(:hover, .current):not(:disabled) {
+  background: var(--face-hot);
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--white));
+}
+
+/* The default button glows, instead of being filled. */
+[data-style='retro'] :is(.sub-nav, .form, .empty, .actions) button.primary:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--white)),
+    inset 0 0 0 2px var(--shine);
+}
+
+[data-style='retro'] button:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.93);
+}
+
+[data-style='retro'] .device-list li {
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+
+[data-style='retro'] .row-connect {
+  width: 8.4em;
+  background-image: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08) 50%, transparent 50%);
+  border-color: rgb(0 0 0 / 0.35);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+[data-style='retro'] .device-list li:hover {
+  --row: color-mix(in srgb, var(--accent) 7%, var(--white));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--white));
+}
+
+[data-style='retro'] .device-list li.selected {
+  --row: color-mix(in srgb, var(--accent) 14%, var(--white));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--white));
+}
+
+/* A tile is a window: the frame goes around the terminal, and the one you
+   type in has the deeper color. */
+[data-style='retro'] .tile {
+  padding: 0 5px 5px;
+  background: var(--frame-quiet);
+  border-color: var(--edge);
+  border-radius: 6px 6px 3px 3px;
+  box-shadow: inset 0 0 0 1px var(--shine);
+}
+
+[data-style='retro'] .tile.active {
+  background: var(--frame);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--white));
+}
+
+[data-style='retro'] .tile:is(.mirror-driver, .mirror-target) {
+  border-color: var(--mirror-fill);
+}
+
+[data-style='retro'] .tile-header {
+  margin: 0 -4px;
+  padding-inline: 10px 5px;
+  background: var(--gloss);
+}
+
+[data-style='retro'] .tile-actions button {
+  border-radius: 3px;
+}
+
+[data-style='retro'] .tile-actions :is(.connect, .disconnect) {
+  background-image: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08) 50%, transparent 50%);
+  border-color: rgb(0 0 0 / 0.35);
+}
+
+[data-style='retro'] .tile-actions button:last-child:hover {
+  background: var(--err-fill);
+  color: #fff;
+}
+
+[data-style='retro'] .screen {
+  border: 1px solid var(--edge);
+}
+
+[data-style='retro'] .modal h3 {
+  font-size: 20px;
+  color: var(--accent);
+}
+
+[data-style='retro'] .modal {
+  border: 1px solid var(--edge);
+}
+
+[data-style='retro'] .form fieldset {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+/* The creator theme (src/shared/creator.ts): TRON. Windows have the double
+   outline of an ENCOM screen, what is in use glows, and a status is an identity
+   disc. None of it is used anywhere else.
+   Light is the only decoration, so it is kept for what matters. */
+
+:root[data-creator][data-style] {
+  --display: 'Terminal Vision', 'Terminal Vision Regular', 'NV Monobreach Demo', 'Geist Mono Variable', monospace;
+  --display-weight: 400;
+  --display-track: 0;
+  --mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
+  --bold: 700;
+  --nav: #010406;
+  --rail: #040c12;
+  --line: color-mix(in srgb, var(--accent) 24%, transparent);
+  --wire: color-mix(in srgb, var(--accent) 46%, var(--paper));
+  --glow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  --mirror: #ffab4a;
+  --mirror-fill: #ff9a2e;
+}
+
+/* Its interface font is wide, and sits a little high on the line. */
+[data-creator] :is(body, button, input, select) {
+  letter-spacing: -0.035em;
+}
+
+[data-creator] .screen {
+  letter-spacing: normal;
+}
+
+[data-creator] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .actions, .empty, .device-list, .send-to-actions) button:not(.tile-actions button, .row-actions button) {
+  padding-top: 2px;
+}
+
+[data-creator] .tab [role='tab'] {
+  padding-top: 2px;
+}
+
+/* Notes are set like the captions on a readout. */
+[data-creator] :is(.where, .status, .badge) {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+[data-creator] .send-to-actions {
+  white-space: nowrap;
+}
+
+/* Buttons are outlines of light; the main one is lit all the way. */
+[data-creator] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .actions) button:not(.primary, .danger-button, .link, .list-toggle, .on, .current, .pager button) {
+  background: color-mix(in srgb, var(--accent) 6%, var(--rail));
+  border-color: var(--wire);
+  border-radius: 4px;
+  color: var(--ink);
+}
+
+[data-creator] :is(.sub-nav, .mirror-row, .sidebar-footer, .form, .actions) button:not(.primary, .danger-button, .link, .list-toggle, .on, .current, .pager button):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--rail));
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+
+[data-creator] :is(button.primary, button.danger-button, .mirror-toggle) {
+  border-radius: 4px;
+  font-weight: var(--bold);
+}
+
+[data-creator] button.primary:not(:disabled) {
+  box-shadow: var(--glow);
+}
+
+[data-creator] .mirror-toggle.on:not(.waiting) {
+  box-shadow: 0 0 6px color-mix(in srgb, var(--mirror-fill) 60%, transparent), 0 0 18px color-mix(in srgb, var(--mirror-fill) 35%, transparent);
+}
+
+[data-creator] .pager button.current,
+[data-creator] .pager button.current:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The top bar: a beam under it, and the current tab plugged into it */
+[data-creator] .tab-strip {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--accent);
+  box-shadow: 0 1px 14px color-mix(in srgb, var(--accent) 45%, transparent);
+  z-index: 1;
+}
+
+[data-creator] .tab-strip > .nav-button {
+  align-self: center;
 }
 
 [data-creator] .tab {
-  --sticker: #62aef0;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
 }
 
-[data-creator] .tab:nth-child(5n + 2) {
-  --sticker: #ff64c8;
+[data-creator] .tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #02131a;
 }
 
-[data-creator] .tab:nth-child(5n + 3) {
-  --sticker: #2a9d99;
+[data-creator] .tab.active .live {
+  color: inherit;
 }
 
-[data-creator] .tab:nth-child(5n + 4) {
-  --sticker: #dd5b00;
+/* Titles glow like the readouts they are named after. */
+[data-creator] :is(.sub-nav h2, .modal h3, .empty h3) {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--accent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
-[data-creator] .tab:nth-child(5n + 5) {
-  --sticker: #d6b6f6;
+[data-creator] .sub-nav h2 {
+  font-size: 30px;
+}
+
+[data-creator][data-density='compact'] .sub-nav h2 {
+  font-size: 24px;
+}
+
+[data-creator] .modal h3 {
+  font-size: 34px;
+}
+
+[data-creator] .empty h3 {
+  font-size: 52px;
+}
+
+[data-creator] :is(.stepper output, .layout-zone .number) {
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+/* The same dots for headings and the version, which are large enough for them */
+[data-creator] :is(.form legend, .brand .version) {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+[data-creator] .shortcuts {
+  font-size: 13px;
+}
+
+[data-creator] .form legend {
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+/* The house mark, and the version next to it. They get what room there is. */
+[data-creator] .sidebar-footer {
+  padding-left: var(--side-pad);
+  gap: 10px;
+}
+
+[data-creator] .sidebar-footer > .brand + button {
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--accent);
+}
+
+.brand-mark {
+  flex: 0 1 200px;
+  min-width: 0;
+  /* Sizes are rounded, which would shave the line at the bottom. */
+  overflow: visible;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.brand .version {
+  flex: none;
+  white-space: nowrap;
+}
+
+[data-creator][data-density='compact'] .sidebar-footer {
+  gap: 7px;
+}
+
+[data-creator][data-density='compact'] .brand {
+  gap: 6px;
+}
+
+[data-creator][data-density='compact'] .brand .version {
+  font-size: 15px;
+}
+
+@media (max-width: 1099px) {
+  [data-creator] .brand .version {
+    font-size: 16px;
+  }
+}
+
+/* Double rules */
+[data-creator] .sub-nav {
+  border-bottom: 3px double var(--wire);
+}
+
+[data-creator] :is(.mirror-row, .sidebar-footer) {
+  border-top: 3px double var(--wire);
+}
+
+[data-creator] .shell[data-list='left'] .devices {
+  border-right: 3px double var(--wire);
+}
+
+[data-creator] .shell[data-list='right'] .devices {
+  border-left: 3px double var(--wire);
+}
+
+/* The list, ruled like a register */
+[data-creator] .device-list li {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+[data-creator] .device-list li.selected {
+  --row: color-mix(in srgb, var(--accent) 13%, var(--rail));
+  box-shadow: inset 0 0 0 1px var(--wire);
+}
+
+[data-creator] .device-list .addr {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+[data-creator] .row-connect {
+  width: 9.4em;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+@media (max-width: 1099px) {
+  [data-creator] .row-connect {
+    font-size: 10px;
+  }
+
+  [data-creator] .device-list .num {
+    display: none;
+  }
+}
+
+[data-creator][data-density='compact'] .row-connect {
+  width: 9em;
+  font-size: 10px;
+}
+
+[data-creator][data-density='compact'] .device-list .num {
+  display: none;
+}
+
+[data-creator][data-density='compact'] .device-list .name {
+  font-size: 12px;
+}
+
+[data-creator] .layouts .name {
+  font-size: 11px;
+}
+
+/* Identity discs */
+[data-creator] .dot {
+  --disc: color-mix(in srgb, var(--ink) 34%, transparent);
+  width: 11px;
+  height: 11px;
+  background: radial-gradient(circle, var(--disc) 1.4px, transparent 2px);
+  border: 2px solid var(--disc);
+}
+
+[data-creator] .dot:not(.idle, .closed) {
+  box-shadow: 0 0 7px var(--disc);
+}
+
+[data-creator] .dot.connected {
+  --disc: var(--ok);
+}
+
+[data-creator] .dot:is(.connecting, .reconnecting) {
+  --disc: var(--warn);
+}
+
+[data-creator] .dot.error {
+  --disc: var(--err);
+}
+
+/* A terminal is an ENCOM window: one outline inside the other. The one in use
+   is lit; while mirroring, the ones that listen turn orange. */
+[data-creator] .tile {
+  --lit: var(--wire);
+  position: relative;
+  padding: 5px;
+  background: var(--rail);
+  border: 1px solid color-mix(in srgb, var(--lit) 60%, transparent);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+[data-creator] .tile::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 2;
+  border: 1px solid var(--lit);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+[data-creator] .tile.active {
+  --lit: var(--accent);
+}
+
+[data-creator] .tile:is(.mirror-driver, .mirror-target) {
+  --lit: var(--mirror-fill);
+}
+
+[data-creator] .tile:is(.active, .mirror-driver) {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--lit) 60%, transparent), 0 0 26px color-mix(in srgb, var(--lit) 32%, transparent);
+}
+
+/* Four side by side is its usual layout, so names come before export. */
+:root[data-creator] .tile .tile-header {
+  --tile-button: 24px;
+  --tile-icon: 16px;
+  gap: 8px;
+  padding-inline: 8px 6px;
+  border-bottom: 1px solid var(--lit);
+}
+
+@container (max-width: 330px) {
+  [data-creator] .tile-header .export {
+    display: none;
+  }
+}
+
+/* The name is gone by then too, and the frame needs its room. */
+@container (max-width: 130px) {
+  [data-creator] .tile-header .dot {
+    display: none;
+  }
+}
+
+[data-creator] .tile-header .num {
+  padding: 1px 6px;
+  background: var(--lit);
+  border-radius: 2px;
+  color: #02131a;
+  font-weight: 700;
+}
+
+[data-creator] .screen {
+  border-radius: 0 0 6px 6px;
+}
+
+[data-creator] :is(.badge, .tile-actions button) {
+  border-radius: 3px;
+}
+
+/* The slide bar: a trail of light over the ticks of a scale */
+[data-creator] .slide-bar::-webkit-slider-thumb {
+  height: 4px;
+  margin-top: 2px;
+  background: var(--accent);
+  box-shadow: var(--glow);
+}
+
+[data-creator] .slide-bar::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(var(--wire) 0 0) 0 50% / 100% 1px no-repeat,
+    linear-gradient(90deg, var(--wire) 1px, transparent 1px) 0 0 / 14px 100%;
+  border-radius: 0;
+}
+
+/* Boxes, as windows too */
+[data-creator] .modal {
+  background: var(--rail);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  outline: 1px solid var(--wire);
+  outline-offset: 4px;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+[data-creator] .modal-backdrop {
+  background: rgb(0 4 8 / 0.74);
+}
+
+[data-creator] .modal-backdrop.side {
+  padding: 12px;
+  background: transparent;
+}
+
+[data-creator] :is(.form fieldset, .menu) {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+[data-creator] .form legend {
+  padding-bottom: 6px;
+}
+
+[data-creator] .actions.sticky {
+  background: var(--rail);
 }
 
 /* Going into it and out of it (CreatorTransition.tsx). The scene is a layer of

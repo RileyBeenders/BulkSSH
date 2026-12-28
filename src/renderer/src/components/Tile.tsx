@@ -54,28 +54,30 @@ export function Tile(props: Props): React.JSX.Element {
           </span>
         )}
         <span className="grow" />
-        {live ? (
-          <button onClick={props.onDisconnect} title="Disconnect" aria-label={`Disconnect ${device.name}`}>
-            <Icon name="stop" />
+        <span className="tile-actions">
+          {live ? (
+            <button className="disconnect" onClick={props.onDisconnect} title="Disconnect" aria-label={`Disconnect ${device.name}`}>
+              <Icon name="stop" />
+            </button>
+          ) : (
+            <button className="connect" onClick={props.onConnect} title="Reconnect" aria-label={`Reconnect ${device.name}`}>
+              <Icon name="play" />
+            </button>
+          )}
+          <button className="export" onClick={props.onExport} title="Export scrollback to a text file" aria-label={`Export ${device.name}`}>
+            <Icon name="download" />
           </button>
-        ) : (
-          <button className="primary" onClick={props.onConnect} title="Reconnect" aria-label={`Reconnect ${device.name}`}>
-            <Icon name="play" />
+          <button
+            onClick={props.onToggleFocus}
+            title={props.focused ? 'Back to the grid (Ctrl+Shift+F)' : 'Focus this device (Ctrl+Shift+F)'}
+            aria-label={props.focused ? 'Back to the grid' : `Focus ${device.name}`}
+          >
+            <Icon name={props.focused ? 'collapse' : 'expand'} />
           </button>
-        )}
-        <button className="export" onClick={props.onExport} title="Export scrollback to a text file" aria-label={`Export ${device.name}`}>
-          <Icon name="download" />
-        </button>
-        <button
-          onClick={props.onToggleFocus}
-          title={props.focused ? 'Back to the grid (Ctrl+Shift+F)' : 'Focus this device (Ctrl+Shift+F)'}
-          aria-label={props.focused ? 'Back to the grid' : `Focus ${device.name}`}
-        >
-          <Icon name={props.focused ? 'collapse' : 'expand'} />
-        </button>
-        <button onClick={props.onClose} title="Close tile" aria-label={`Close ${device.name}`}>
-          <Icon name="close" />
-        </button>
+          <button onClick={props.onClose} title="Close tile" aria-label={`Close ${device.name}`}>
+            <Icon name="close" />
+          </button>
+        </span>
       </header>
       <TerminalView deviceId={device.id} />
     </section>

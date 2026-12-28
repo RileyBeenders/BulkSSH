@@ -5,10 +5,11 @@ interface Props {
   onClose: () => void
   // A panel at the right edge that leaves the rest of the app visible.
   side?: boolean
+  wide?: boolean
   children: ReactNode
 }
 
-export function Modal({ title, onClose, side, children }: Props): React.JSX.Element {
+export function Modal({ title, onClose, side, wide, children }: Props): React.JSX.Element {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose()
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, side, children }: Props): React.JSX.Elem
 
   return (
     <div className={`modal-backdrop${side ? ' side' : ''}`}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <h3>{title}</h3>
         {children}
       </div>

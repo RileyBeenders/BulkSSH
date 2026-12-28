@@ -10,6 +10,67 @@ export interface ReleaseNotes {
 // uses the entry of the version it leads to.
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '3.0.0',
+    changes: [
+      'BulkSSH 3 is the stable version of everything built since 2.0.',
+      'New shortcuts: Ctrl+Shift+A connects to all devices in the tab, and Ctrl+Shift+E disconnects from them.',
+      'Turn on Mirror with nothing ticked, and it ticks every device in the tab. It also says clearly when nothing is being mirrored.',
+      'The shortcut list, behind the i button at the top right, has one line for each shortcut.'
+    ]
+  },
+  {
+    version: '2.6.6',
+    changes: ['Very narrow terminals keep their close button.']
+  },
+  {
+    version: '2.6.5',
+    changes: [
+      'The connect and disconnect buttons on a terminal are now green and red, like the ones in the device list.',
+      'The icons at the top of each terminal are redrawn to one size, and fit the header in every profile.'
+    ]
+  },
+  {
+    version: '2.6.4',
+    changes: ['The new info button at the top right lists the shortcuts, and how to copy and paste in a terminal.']
+  },
+  {
+    version: '2.6.3',
+    changes: [
+      'Every device in the list now has its own button: green to connect, red to disconnect, and amber while it is connecting.',
+      'The device list is a little wider to make room for it.'
+    ]
+  },
+  {
+    version: '2.6.2',
+    changes: ['Connect to all is now below the device list, above Mirror. Once every device is connected, it becomes Disconnect from all.']
+  },
+  {
+    version: '2.6.1',
+    changes: [
+      'Switch between light and dark with the new button at the top right. Each profile remembers its own.',
+      'Mirror is now below the device list, and the line along the bottom is gone, which leaves more room for terminals.',
+      'To run a command on several devices, tick them, turn on Mirror and type in any of their terminals. The separate command box is no longer there.'
+    ]
+  },
+  {
+    version: '2.6.0',
+    changes: [
+      'Terminals now always fill the whole space, however many are open: three share it equally, and the last page no longer has gaps.',
+      'The new Layout button sets how many terminals each page shows and how: automatic, columns, rows, a grid, or one large. Each tab can have its own.',
+      'Draw your own layouts: split the screen into zones and drag the lines between them.',
+      'Slide between pages: drag the bar below the terminals, or hold Shift and scroll. Outside a terminal, scrolling is enough.'
+    ]
+  },
+  {
+    version: '2.5.2',
+    changes: [
+      'Each profile now has a look of its own. Default is spacious: a wider device list and larger terminal text.',
+      'Dev is black, minimal and condensed, so the terminals get the room.',
+      'New profile: Programmer, with a coding font and the feel of Windows 7.',
+      'Customizing a profile has two new choices: Style, and the color of the main buttons.'
+    ]
+  },
+  {
     version: '2.5.1',
     changes: [
       'A cleaner look: a slim bar across the top, flat surfaces, new icons, and terminals that fill their tiles.',

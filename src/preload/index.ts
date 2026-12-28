@@ -1,7 +1,9 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Device, DeviceInput } from '@shared/device'
+import type { CreatorFont } from '@shared/creator'
 import type { TerminalTheme } from '@shared/terminalTheme'
 import type { Appearance, ProfileState, UiProfile } from '@shared/profile'
+import type { LayoutChoice, LayoutNode, LayoutState } from '@shared/layout'
 import type { TabState } from '@shared/tabs'
 import type { Settings } from '@shared/settings'
 import type { UpdateState } from '@shared/update'
@@ -50,6 +52,9 @@ const api = {
     onChange: (listener: (theme: TerminalTheme) => void) => subscribe('theme:terminalChanged', listener)
   },
 
+  // Fonts for the creator theme that are on this PC; none is fine.
+  creatorFonts: (): Promise<CreatorFont[]> => ipcRenderer.invoke('theme:creatorFonts'),
+
   // UI profiles. Every change answers with the new state.
   profiles: {
     get: (): Promise<ProfileState> => ipcRenderer.invoke('profiles:get'),
@@ -60,6 +65,8 @@ const api = {
     // Light or dark while editing; null goes back to the active profile's.
     previewAppearance: (appearance: Appearance | null): Promise<void> =>
       ipcRenderer.invoke('profiles:previewAppearance', appearance),
+    // Light to dark or back, remembered for the active profile.
+    toggleMode: (): Promise<ProfileState> => ipcRenderer.invoke('profiles:toggleMode'),
     // Both show a native file dialog; null or false if it was cancelled.
     import: (): Promise<ProfileState | null> => ipcRenderer.invoke('profiles:import'),
     export: (id: string): Promise<boolean> => ipcRenderer.invoke('profiles:export', id)
@@ -98,6 +105,17 @@ const api = {
     // Its devices go back to the first tab.
     close: (id: string): Promise<TabState> => ipcRenderer.invoke('tabs:close', id),
     move: (deviceIds: string[], tabId: string): Promise<TabState> => ipcRenderer.invoke('tabs:move', deviceIds, tabId)
+  },
+
+  // How terminals share the screen, per tab. Every change answers with the new state.
+  layouts: {
+    get: (): Promise<LayoutState> => ipcRenderer.invoke('layouts:get'),
+    choose: (tabIds: string[], choice: LayoutChoice): Promise<LayoutState> =>
+      ipcRenderer.invoke('layouts:choose', tabIds, choice),
+    // Without an id the layout is added as a new one, the last. The tab starts using it.
+    save: (name: string, root: LayoutNode, tabId: string | null, id?: string): Promise<LayoutState> =>
+      ipcRenderer.invoke('layouts:save', name, root, tabId, id),
+    remove: (id: string): Promise<LayoutState> => ipcRenderer.invoke('layouts:delete', id)
   },
 
   session: {

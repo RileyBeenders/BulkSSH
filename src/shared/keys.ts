@@ -14,6 +14,9 @@ export interface KeyLike {
 // reach the device:
 //   Ctrl+PageUp / Ctrl+PageDown  previous/next page (or device, in focus view)
 //   Ctrl+Tab / Ctrl+Shift+Tab    next/previous tab, as in a browser
+//   Ctrl+Shift+A                 connect to all devices in the tab
+//   Ctrl+Shift+E                 end all: disconnect from them (not D, which
+//                                Windows Terminal uses to open a pane)
 //   Ctrl+Shift+M                 toggle mirroring
 //   Ctrl+Shift+F                 toggle focus view
 //   Ctrl+Alt+Shift+1 / 0         creator theme on/off (hidden; see creator.ts)
@@ -22,7 +25,7 @@ export function isAppShortcut(e: KeyLike): boolean {
   if (!e.ctrlKey || e.altKey || e.metaKey) return false
   if (e.key === 'Tab') return true
   if (!e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown')) return true
-  return e.shiftKey && (e.code === 'KeyM' || e.code === 'KeyF')
+  return e.shiftKey && ['KeyA', 'KeyE', 'KeyM', 'KeyF'].includes(e.code)
 }
 
 // By key position, since Shift changes what the digit types.

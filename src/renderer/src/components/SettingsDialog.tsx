@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { MAX_BROADCAST_TIMEOUT_SEC, MAX_PAGE_SIZE, validateSettings, type Settings } from '@shared/settings'
+import { MAX_PAGE_SIZE, validateSettings, type Settings } from '@shared/settings'
 import { bridge } from '../bridge'
 import { Modal } from './Modal'
 import { UpdateSection } from './UpdateSection'
@@ -19,7 +19,6 @@ interface Props {
 export function SettingsDialog(props: Props): React.JSX.Element {
   const { settings, version, liveCount, profilePageSize, onSaved, onChanged, onClose } = props
   const [pageSize, setPageSize] = useState(String(settings.pageSize))
-  const [timeout, setTimeoutSec] = useState(String(settings.broadcastTimeoutSec))
   const [autoReconnect, setAutoReconnect] = useState(settings.autoReconnect)
   const [errors, setErrors] = useState<string[]>([])
 
@@ -27,7 +26,7 @@ export function SettingsDialog(props: Props): React.JSX.Element {
     e.preventDefault()
     const next: Settings = {
       pageSize: Number(pageSize),
-      broadcastTimeoutSec: Number(timeout),
+      broadcastTimeoutSec: settings.broadcastTimeoutSec,
       autoReconnect,
       betaUpdates: settings.betaUpdates,
       askUpdatesOnStart: settings.askUpdatesOnStart
@@ -59,13 +58,9 @@ export function SettingsDialog(props: Props): React.JSX.Element {
         </label>
         <p className="muted">
           {profilePageSize === null
-            ? 'When more devices are open than fit on one page, use the pager or Ctrl+PageUp / Ctrl+PageDown.'
-            : `The profile in use sets its own number: ${profilePageSize}.`}
+            ? 'For tabs that have no number of their own; set one with Layout, above the terminals.'
+            : `The profile in use sets its own number: ${profilePageSize}. Layout, above the terminals, sets one per tab.`}
         </p>
-        <label>
-          Broadcast timeout per device, seconds (1–{MAX_BROADCAST_TIMEOUT_SEC})
-          <input value={timeout} onChange={(e) => setTimeoutSec(e.target.value)} inputMode="numeric" />
-        </label>
         <label className="inline">
           <input type="checkbox" checked={autoReconnect} onChange={(e) => setAutoReconnect(e.target.checked)} />
           Reconnect automatically when a connection drops (up to 5 tries)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_TABS, MAIN_TAB_ID, tabOf } from '@shared/tabs'
 import { TabStore } from '../src/main/tabStore'
-import { EMPTY_VIEW, withoutDevices, withoutTile } from '../src/renderer/src/tabView'
+import { EMPTY_VIEW, toggleMirror, withoutDevices, withoutTile } from '../src/renderer/src/tabView'
 
 describe('TabStore', () => {
   let dir: string
@@ -60,6 +60,22 @@ describe('TabStore', () => {
     expect(Object.keys(new TabStore(path).state().members)).toEqual(['b'])
     writeFileSync(path, JSON.stringify({ tabs: [null, { id: 't', name: 5 }, { id: 't', name: 'x' }], members: { a: 'gone', b: 't' } }))
     expect(new TabStore(path).state()).toEqual({ tabs: [...DEFAULT_TABS.tabs, { id: 't', name: 'Tab' }], members: { b: 't' } })
+  })
+})
+
+describe('turning mirroring on', () => {
+  it('ticks every device of the tab when none is ticked', () => {
+    const on = toggleMirror(EMPTY_VIEW, ['a', 'b'])
+    expect(on.mirrorOn).toBe(true)
+    expect([...on.checked]).toEqual(['a', 'b'])
+  })
+
+  it('leaves the ticks someone made alone, also when turning it off', () => {
+    const picked = { ...EMPTY_VIEW, checked: new Set(['b']) }
+    const on = toggleMirror(picked, ['a', 'b', 'c'])
+    expect([...on.checked]).toEqual(['b'])
+    expect(toggleMirror(on, ['a', 'b', 'c'])).toEqual(picked)
+    expect(toggleMirror({ ...EMPTY_VIEW, mirrorOn: true }, ['a']).checked.size).toBe(0)
   })
 })
 

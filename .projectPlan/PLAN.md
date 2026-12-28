@@ -139,8 +139,10 @@ Version 2 is built one feature at a time, and updates reach users through the in
 | 2.2.X | "Trusted" on Windows | Skipped for now |
 | 2.3.X | Reskin | 2.3.0 beta |
 | 2.4.X | Custom UI profiles | 2.4.0 beta |
-| 2.5.X | Pages (tabs) in the device menu; new design language | 2.5.1 beta |
-| 2.6.X | Scan for devices | Planned |
+| 2.5.X | Pages (tabs) in the device menu; new design language | 2.5.2 beta |
+| 2.6.X | Terminal layouts, sliding between pages | Done |
+| 3.0.0 | Everything above, as the stable version | Built 2026-12-27 |
+| Later | Scan for devices | Planned |
 
 ### 2.0: Updater
 
@@ -178,9 +180,26 @@ Version 2 is built one feature at a time, and updates reach users through the in
 - Built 2026-12-27: a strip of tabs across the top. The first tab always exists, and closing another moves its devices there. A moved device stays connected but loses its send-to tick, so it never joins mirroring in the new tab by surprise.
 
 - 2.5.1, built 2026-12-27: the structure and icons follow Apple's design language (`.claude/design/apple-design.md`): a black top bar, a sub-nav with the main actions, flat surfaces with hairlines, pills for actions. Colors and fonts are unchanged for now; each built-in profile gets its own theme next.
-- 2.5.1 also adds the creator theme, a hidden look for the app's maker on **Ctrl+Alt+Shift+1** (**0** to leave), after `.claude/design/welcome-rb-design.md`. A fog of code carries the look in from left to right, and a closing cloud takes it away. It is only a look: nothing is saved, and it ends with the app.
 
-### 2.6: Scan for devices
+- 2.5.2, built 2026-12-27: each built-in profile has its own theme on the shared structure. **Default** is spacious (`default-design.md`), **Dev** black, minimal and condensed (`dev-design.md`), and the new **Programmer** a mix of the two: Default's colors, always light, with a coding font and Windows 7 shapes. **Deployment** stays, in Default's style with orange. Custom profiles can pick any of the styles.
+
+### 2.6: Terminal layouts
+
+- Terminals always use the whole screen: three open terminals become three equal columns or rows, whichever gives them more room.
+- Control in the spirit of PowerToys' FancyZones: the number of terminals per page and their arrangement, per tab, from templates or zones the user draws.
+- Pages slide: a bar below the terminals, or the wheel. Shift+wheel was chosen over Alt+wheel because it is what browsers and Office use for sideways, and terminals already use Alt+wheel to scroll faster.
+- Built 2026-12-27. Moved ahead of the scan, which comes after 3.0.
+- 2.6.1, built 2026-12-27: a light/dark button next to Profiles, remembered per profile. The line along the bottom is gone: **Mirror** sits below the device list, and commands are typed in a terminal. That also removes the one-shot broadcast with exit codes from the UI.
+- 2.6.2, built 2026-12-27: one button above Mirror, **Connect to all**, which becomes **Disconnect from all** once every device in the tab is connected.
+- 2.6.3, built 2026-12-27: a button on every device in the list: green **Connect**, amber **Connecting...** that can't be pressed, red **Disconnect**.
+- 2.6.4, built 2026-12-27: an info button right of Settings, listing the shortcuts and how to copy and paste.
+- 2.6.5, built 2026-12-27: connect and disconnect on a tile are green and red, and the header icons are one size and scale with the header.
+
+### 3.0: Stable
+
+- Built 2026-12-27: all of Version 2, plus shortcuts to connect to all devices (**Ctrl+Shift+A**) and disconnect from them (**Ctrl+Shift+E**), a shortcut box with one line per shortcut, and a new README.
+
+### Later: Scan for devices
 
 - Enter a range of IP addresses, a username and one or more passwords; different devices may use different passwords, so each is tried until one works, at most 5 per device.
 - First find devices without signing in, then approve all new host keys in one list, then sign in. A password is only sent to an approved device.
@@ -207,7 +226,7 @@ Each item builds on the transport interface or session manager:
 - Never log or commit credentials, hosts, or keys.
 - Store secrets only in the OS credential store; prefer key-based auth.
 - Never silently accept unknown or changed host keys.
-- Mirroring and broadcast are powerful, so only send to explicitly checked devices and always show how many are receiving.
+- Mirroring and broadcast are powerful, so only send to checked devices and always show how many are receiving. Turning Mirror on with none checked checks all of the tab's (decided 2026-12-27).
 
 ## Open questions
 

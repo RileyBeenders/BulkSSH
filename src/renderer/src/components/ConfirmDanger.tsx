@@ -1,8 +1,6 @@
 import { Modal } from './Modal'
 
 export interface DangerConfirmation {
-  // 'broadcast': a command run over exec; 'mirror': Enter typed while mirroring.
-  kind: 'broadcast' | 'mirror'
   command: string
   reasons: string[]
   // The line was edited with arrow keys, history or tab completion, so the
@@ -26,7 +24,7 @@ export function ConfirmDanger({ confirmation: c, onConfirm, onCancel }: Props): 
   const devices = `${n} device${n === 1 ? '' : 's'}`
 
   return (
-    <Modal title={c.kind === 'broadcast' ? `Run on ${devices}?` : `Send Enter to ${devices}?`} onClose={onCancel}>
+    <Modal title={`Send Enter to ${devices}?`} onClose={onCancel}>
       <div className="form danger">
         <pre className="danger-command">{c.command || '(empty line)'}</pre>
         <p>This command looks risky:</p>
@@ -42,7 +40,7 @@ export function ConfirmDanger({ confirmation: c, onConfirm, onCancel }: Props): 
           </p>
         )}
         <p className="muted">
-          {c.kind === 'broadcast' ? 'It will run on: ' : 'Typed into: '}
+          {'Typed into: '}
           {c.targets
             .slice(0, LISTED)
             .map((t) => `${t.number} ${t.name}`)
@@ -54,7 +52,7 @@ export function ConfirmDanger({ confirmation: c, onConfirm, onCancel }: Props): 
             Cancel
           </button>
           <button type="button" className="danger-button" onClick={onConfirm}>
-            {c.kind === 'broadcast' ? `Run on ${devices}` : `Send to ${devices}`}
+            Send to {devices}
           </button>
         </div>
       </div>

@@ -32,7 +32,6 @@ export function DeviceList(props: Props): React.JSX.Element {
     <ul className="device-list">
       {devices.map((d, i) => {
         const status = statusOf(d.id)
-        const live = status === 'connecting' || status === 'connected' || status === 'reconnecting'
         const classes = [
           !selecting && d.id === activeId && 'selected',
           openIds.has(d.id) && 'open',
@@ -69,13 +68,13 @@ export function DeviceList(props: Props): React.JSX.Element {
                 checked={checked.has(d.id)}
                 onChange={() => props.onToggleChecked(d)}
                 onClick={(e) => e.stopPropagation()}
-                title="Send mirrored keystrokes and broadcasts to this device"
+                title="Send mirrored keystrokes to this device"
                 aria-label={`Send to ${d.name}`}
               />
             )}
             <span className="num">{i + 1}</span>
             <span className={`dot ${status ?? 'idle'}`} title={status ?? 'not connected'} />
-            <span className="label">
+            <span className="label" title={`${d.username}@${d.host}:${d.port}`}>
               <span className="name">
                 {d.name}
                 {props.savedSecrets.has(d.id) && (
@@ -90,27 +89,56 @@ export function DeviceList(props: Props): React.JSX.Element {
               </span>
             </span>
             {!selecting && (
-              <span className="row-actions" onClick={(e) => e.stopPropagation()}>
-                {live ? (
-                  <button onClick={() => props.onDisconnect(d)} title="Disconnect" aria-label={`Disconnect ${d.name}`}>
-                    <Icon name="stop" />
+              <span className="row-end" onClick={(e) => e.stopPropagation()}>
+                <span className="row-actions">
+                  <button onClick={() => props.onEdit(d)} title="Edit" aria-label={`Edit ${d.name}`}>
+                    <Icon name="edit" />
                   </button>
-                ) : (
-                  <button className="primary" onClick={() => props.onConnect(d)} title="Connect" aria-label={`Connect ${d.name}`}>
-                    <Icon name="play" />
+                  <button onClick={() => props.onDelete(d)} title="Delete" aria-label={`Delete ${d.name}`}>
+                    <Icon name="trash" />
                   </button>
-                )}
-                <button onClick={() => props.onEdit(d)} title="Edit" aria-label={`Edit ${d.name}`}>
-                  <Icon name="edit" />
-                </button>
-                <button onClick={() => props.onDelete(d)} title="Delete" aria-label={`Delete ${d.name}`}>
-                  <Icon name="trash" />
-                </button>
+                </span>
+                <ConnectButton name={d.name} status={status} onConnect={() => props.onConnect(d)} onDisconnect={() => props.onDisconnect(d)} />
               </span>
             )}
           </li>
         )
       })}
     </ul>
+  )
+}
+
+interface ConnectProps {
+  name: string
+  status: SessionStatus | undefined
+  onConnect: () => void
+  onDisconnect: () => void
+}
+
+// Green to connect, red to disconnect, and amber in between, when there is
+// nothing to press.
+function ConnectButton({ name, status, onConnect, onDisconnect }: ConnectProps): React.JSX.Element {
+  if (status === 'connecting' || status === 'reconnecting') {
+    return (
+      <button className="row-connect busy" disabled aria-label={`Connecting ${name}`}>
+        <span>
+          Connecting
+          <span className="dots" aria-hidden="true">
+            <i>.</i>
+            <i>.</i>
+            <i>.</i>
+          </span>
+        </span>
+      </button>
+    )
+  }
+  return status === 'connected' ? (
+    <button className="row-connect off" onClick={onDisconnect} aria-label={`Disconnect ${name}`}>
+      Disconnect
+    </button>
+  ) : (
+    <button className="row-connect on" onClick={onConnect} aria-label={`Connect ${name}`}>
+      Connect
+    </button>
   )
 }

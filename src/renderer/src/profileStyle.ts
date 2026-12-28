@@ -1,4 +1,5 @@
-import { deepen, readableOn, type Corners, type Palette, type UiProfile } from '@shared/profile'
+import { useSyncExternalStore } from 'react'
+import { readableOn, type Corners, type Palette, type UiProfile } from '@shared/profile'
 import { fontStack } from '@shared/terminalTheme'
 import { applyTerminalOptions } from './terminals'
 
@@ -8,18 +9,22 @@ const CORNERS: Record<Corners, Record<string, string>> = {
   square: { '--r-sm': '2px', '--r': '2px', '--r-lg': '3px', '--pill': '2px' }
 }
 
+// Technical keeps its cards tight next to round buttons.
+const TIGHT_CARDS = { '--r-sm': '5px', '--r': '8px', '--r-lg': '8px' }
+
 const sheet = new CSSStyleSheet()
 
-const seeds = (p: Palette, fill: string): Record<string, string> => ({
+const seeds = (p: Palette): Record<string, string> => ({
   '--accent': p.accent,
+  '--action': p.action,
   '--paper': p.background,
   '--white': p.surface,
   '--ink': p.text,
-  '--on-accent': readableOn(fill)
+  '--on-action': readableOn(p.action)
 })
 
 const block = (vars: Record<string, string>): string =>
-  `:root{${Object.entries(vars)
+  `:root[data-style]{${Object.entries(vars)
     .map(([k, v]) => `${k}:${v}`)
     .join(';')}}`
 
@@ -28,16 +33,21 @@ const block = (vars: Record<string, string>): string =>
 // app does. `creator` adds the touches only the creator theme has.
 export function applyProfile(profile: UiProfile, creator = false): void {
   const { light, dark, layout } = profile
-  const font: Record<string, string> = profile.font ? { '--font': fontStack(profile.font, 'system-ui, sans-serif') } : {}
+  const own = profile.font && fontStack(profile.font, 'system-ui, sans-serif')
+  const font: Record<string, string> = own ? { '--font': own, '--display': own } : {}
+  const corners = {
+    ...CORNERS[profile.corners],
+    ...(profile.style === 'technical' && profile.corners === 'round' ? TIGHT_CARDS : {})
+  }
   sheet.replaceSync(
-    block({ ...seeds(light, light.accent), ...CORNERS[profile.corners], ...font, '--sidebar': `${layout.sidebarWidth}px` }) +
-      `@media (prefers-color-scheme: dark){${block(seeds(dark, deepen(dark.accent)))}}`
+    block({ ...seeds(light), ...corners, ...font, '--sidebar': `${layout.sidebarWidth}px` }) +
+      `@media (prefers-color-scheme: dark){${block(seeds(dark))}}`
   )
   if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
 
   const root = document.documentElement
+  root.dataset.style = profile.style
   root.dataset.density = layout.density
-  root.dataset.bar = layout.broadcastBar
   root.toggleAttribute('data-creator', creator)
   applyTerminalOptions(profile.terminal, profile.interaction)
 }
@@ -45,6 +55,13 @@ export function applyProfile(profile: UiProfile, creator = false): void {
 const dark = window.matchMedia('(prefers-color-scheme: dark)')
 
 export const isDark = (): boolean => dark.matches
+
+// Whether the page is dark now, kept up to date.
+export const useDark = (): boolean =>
+  useSyncExternalStore((changed) => {
+    dark.addEventListener('change', changed)
+    return () => dark.removeEventListener('change', changed)
+  }, isDark)
 
 // Waits until the page is dark, or isn't. It asks again and again because no
 // change event comes during a view transition. Never for long: Windows may have
